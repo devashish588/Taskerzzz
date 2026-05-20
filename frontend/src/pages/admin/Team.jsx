@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { UserPlus, Target } from 'lucide-react';
-import { usersApi, authApi } from '../../api/modules';
+import { usersApi, adminApi } from '../../api/modules';
 import Modal from '../../components/Modal';
 import LoadingSkeleton from '../../components/LoadingSkeleton';
 import EmptyState from '../../components/EmptyState';
@@ -22,7 +22,7 @@ const Team = () => {
 
   const handleInvite = async (e) => {
     e.preventDefault();
-    try { await authApi.invite(email); toast.success(`Invite sent to ${email}`); setEmail(''); setShowInvite(false); } catch (err) { toast.error(err.response?.data?.error || 'Failed'); }
+    try { await adminApi.inviteTasker(email); toast.success(`Invite sent to ${email}`); setEmail(''); setShowInvite(false); } catch (err) { toast.error(err.response?.data?.error || 'Failed'); }
   };
 
   const toggleActive = async (u) => {

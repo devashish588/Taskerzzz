@@ -14,14 +14,6 @@ const useAuthStore = create((set) => ({
     return res.data;
   },
 
-  register: async (name, email, password, role = 'TASKER') => {
-    const res = await api.post('/auth/register', { name, email, password, role });
-    const { token, user } = res.data;
-    if (token) localStorage.setItem('token', token);
-    set({ user, isAuthenticated: true });
-    return res.data;
-  },
-
   logout: async () => {
     try { await api.post('/auth/logout'); } catch (err) { /* ignore */ }
     localStorage.removeItem('token');

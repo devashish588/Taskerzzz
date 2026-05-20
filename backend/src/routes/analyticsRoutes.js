@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, adminOnly } = require('../middleware/auth');
+const { authenticate } = require('../middleware/auth');
 const ctrl = require('../controllers/analyticsController');
 
-router.use(authenticate, adminOnly);
+// All analytics are role-scoped in the controller
+router.use(authenticate);
 router.get('/overview', ctrl.getOverview);
 router.get('/tasks-over-time', ctrl.getTasksOverTime);
 router.get('/by-status', ctrl.getByStatus);

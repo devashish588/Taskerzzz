@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
+const ProtectedRoute = ({ children, superAdminOnly = false, adminOnly = false }) => {
   const { isAuthenticated, isLoading, user } = useAuthStore();
 
   if (isLoading) {
@@ -16,7 +16,17 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (adminOnly && user?.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
+
+  // Super Admin only route
+  if (superAdminOnly && user?.role !== 'SUPER_ADMIN') {
+    if (user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  // Admin or above only route
+  if (adminOnly && !['SUPER_ADMIN', 'ADMIN'].includes(user?.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return children;
 };

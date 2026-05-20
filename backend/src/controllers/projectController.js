@@ -8,7 +8,14 @@ const getProjects = async (req, res, next) => {
     const where = { deletedAt: null };
     if (status) where.status = status;
     if (search) where.OR = [{ name: { contains: search, mode: 'insensitive' } }];
-    if (req.user.role === 'TASKER') where.members = { some: { userId: req.user.id } };
+
+    // Role-based scoping
+    if (req.user.role === 'TASKER') {
+      where.members = { some: { userId: req.user.id } };
+    } else if (req.user.role === 'ADMIN') {
+      where.createdById = req.user.id;
+    }
+    // SUPER_ADMIN sees all
 
     const [projects, total] = await Promise.all([
       prisma.project.findMany({
@@ -25,7 +32,7 @@ const getProjects = async (req, res, next) => {
 
     const data = projects.map((p) => {
       const total = p.tasks.length;
-      const done = p.tasks.filter((t) => t.status === 'DONE').length;
+      const done = p.tasks.filter((t) => t.status === 'COMPLETED').length;
       const { tasks, ...rest } = p;
       return { ...rest, progress: total > 0 ? Math.round((done / total) * 100) : 0, taskStats: { total, done } };
     });
@@ -59,7 +66,7 @@ const getProject = async (req, res, next) => {
     if (!project) return res.status(404).json({ error: 'Project not found' });
     if (req.user.role === 'TASKER' && !project.members.some((m) => m.userId === req.user.id)) return res.status(403).json({ error: 'Access denied' });
     const total = project.tasks.length;
-    const done = project.tasks.filter((t) => t.status === 'DONE').length;
+    const done = project.tasks.filter((t) => t.status === 'COMPLETED').length;
     res.json({ project: { ...project, progress: total > 0 ? Math.round((done / total) * 100) : 0, taskStats: { total, done } } });
   } catch (error) { next(error); }
 };
@@ -85,6 +92,12 @@ const deleteProject = async (req, res, next) => {
 
 const addMember = async (req, res, next) => {
   try {
+    // Admin can only add their own taskers
+    if (req.user.role === 'ADMIN') {
+      const tasker = await prisma.user.findFirst({ where: { id: req.body.userId, managerId: req.user.id } });
+      if (!tasker) return res.status(403).json({ error: 'Can only add your own taskers to projects' });
+    }
+
     const member = await prisma.projectMember.create({
       data: { projectId: req.params.id, userId: req.body.userId },
       include: { user: { select: { id: true, name: true, email: true, avatar: true, role: true } } },

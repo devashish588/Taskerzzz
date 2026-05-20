@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, CheckSquare, Users, BarChart3, Settings, LogOut, Zap, ListTodo, User, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, CheckSquare, Users, BarChart3, Settings, LogOut, Zap, ListTodo, User, ChevronLeft, ChevronRight, X, Shield, UserPlus } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 
 const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isAdmin = user?.role === 'ADMIN';
 
   const handleLogout = async () => {
@@ -19,12 +20,21 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
     setMobileOpen(false);
   }, [location.pathname, setMobileOpen]);
 
-  const adminLinks = [
-    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  const superAdminLinks = [
+    { to: '/super-admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/super-admin/admins', icon: Shield, label: 'Admins' },
     { to: '/analytics', icon: BarChart3, label: 'Analytics' },
     { to: '/projects', icon: FolderKanban, label: 'Projects' },
     { to: '/tasks', icon: CheckSquare, label: 'Tasks' },
-    { to: '/team', icon: Users, label: 'Team' },
+    { to: '/settings', icon: Settings, label: 'Settings' },
+  ];
+
+  const adminLinks = [
+    { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/admin/taskers', icon: Users, label: 'My Taskers' },
+    { to: '/analytics', icon: BarChart3, label: 'Analytics' },
+    { to: '/projects', icon: FolderKanban, label: 'Projects' },
+    { to: '/tasks', icon: CheckSquare, label: 'Tasks' },
     { to: '/settings', icon: Settings, label: 'Settings' },
   ];
 
@@ -34,7 +44,9 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
     { to: '/profile', icon: User, label: 'Profile' },
   ];
 
-  const links = isAdmin ? adminLinks : taskerLinks;
+  const links = isSuperAdmin ? superAdminLinks : isAdmin ? adminLinks : taskerLinks;
+
+  const roleLabel = isSuperAdmin ? 'Super Admin' : isAdmin ? 'Admin' : 'Tasker';
 
   const sidebarContent = (
     <>
@@ -91,7 +103,7 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-white truncate">{user?.name}</p>
-              <p className="text-[11px] text-base-300 truncate">{user?.role}</p>
+              <p className="text-[11px] text-base-300 truncate">{roleLabel}</p>
             </div>
           </div>
         )}

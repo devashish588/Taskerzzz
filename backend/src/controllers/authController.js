@@ -11,77 +11,35 @@ const COOKIE_OPTIONS = {
   path: '/',
 };
 
-// Register — allows role selection (ADMIN or TASKER)
-const register = async (req, res, next) => {
-  try {
-    const { name, email, password, role } = req.body;
-
-    // Validation
-    if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Name, email, and password are required' });
-    }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      return res.status(400).json({ success: false, message: 'Invalid email format' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
-    }
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Email already registered' });
-    }
-
-    // Allow role selection — default to TASKER
-    const userRole = ['ADMIN', 'TASKER'].includes(role) ? role : 'TASKER';
-
-    const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await prisma.user.create({
-      data: { name, email, password: hashedPassword, role: userRole },
-      select: { id: true, name: true, email: true, role: true, avatar: true, createdAt: true },
-    });
-
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken(user);
-
-    await prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    res.cookie('accessToken', accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
-    res.cookie('refreshToken', refreshToken, { ...COOKIE_OPTIONS, maxAge: 7 * 24 * 60 * 60 * 1000 });
-
-    res.status(201).json({ success: true, token: accessToken, user });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Login
+// ─── Login ────────────────────────────────────────────────────
 const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    // Validation
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
-      return res.status(400).json({ success: false, message: 'Invalid email format' });
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      console.error('LOGIN FAILED: No user found for email:', normalizedEmail);
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user || !user.isActive) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    if (!user.isActive) {
+      console.error('LOGIN FAILED: Account deactivated for:', normalizedEmail);
+      return res.status(403).json({ success: false, message: 'Account is deactivated' });
     }
 
-    const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      console.error('LOGIN FAILED: Password mismatch for:', normalizedEmail);
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     const accessToken = generateAccessToken(user);
@@ -99,13 +57,14 @@ const login = async (req, res, next) => {
     res.cookie('refreshToken', refreshToken, { ...COOKIE_OPTIONS, maxAge: 7 * 24 * 60 * 60 * 1000 });
 
     const { password: _, ...userData } = user;
-    res.json({ success: true, token: accessToken, user: userData });
-  } catch (error) {
-    next(error);
+    return res.status(200).json({ success: true, token: accessToken, user: userData });
+  } catch (err) {
+    console.error('LOGIN ERROR:', err);
+    return res.status(500).json({ success: false, message: 'Internal server error' });
   }
 };
 
-// Logout
+// ─── Logout ───────────────────────────────────────────────────
 const logout = async (req, res, next) => {
   try {
     const refreshToken = req.cookies?.refreshToken;
@@ -121,7 +80,7 @@ const logout = async (req, res, next) => {
   }
 };
 
-// Refresh token
+// ─── Refresh token ────────────────────────────────────────────
 const refresh = async (req, res, next) => {
   try {
     const refreshToken = req.cookies?.refreshToken || req.body.refreshToken;
@@ -171,11 +130,12 @@ const refresh = async (req, res, next) => {
   }
 };
 
-// Forgot password
+// ─── Forgot password ──────────────────────────────────────────
 const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
-    const user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = email?.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
     if (!user) {
       return res.json({ success: true, message: 'If the email exists, a reset link has been sent' });
@@ -184,20 +144,20 @@ const forgotPassword = async (req, res, next) => {
     const token = crypto.randomBytes(32).toString('hex');
     await prisma.passwordResetToken.create({
       data: {
-        email,
+        email: normalizedEmail,
         token,
         expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       },
     });
 
-    await sendPasswordResetEmail(email, token);
+    await sendPasswordResetEmail(normalizedEmail, token);
     res.json({ success: true, message: 'If the email exists, a reset link has been sent' });
   } catch (error) {
     next(error);
   }
 };
 
-// Reset password
+// ─── Reset password ───────────────────────────────────────────
 const resetPassword = async (req, res, next) => {
   try {
     const { token, password } = req.body;
@@ -227,33 +187,7 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
-// Invite tasker (Admin only)
-const invite = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-
-    const existing = await prisma.user.findUnique({ where: { email } });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'User with this email already exists' });
-    }
-
-    const token = crypto.randomBytes(32).toString('hex');
-    await prisma.inviteToken.create({
-      data: {
-        email,
-        token,
-        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
-      },
-    });
-
-    await sendInviteEmail(email, token);
-    res.json({ success: true, message: `Invite sent to ${email}`, token });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// Accept invite
+// ─── Accept invite (Tasker joins via invite link) ─────────────
 const acceptInvite = async (req, res, next) => {
   try {
     const { token, name, password } = req.body;
@@ -270,9 +204,10 @@ const acceptInvite = async (req, res, next) => {
     const user = await prisma.user.create({
       data: {
         name,
-        email: inviteToken.email,
+        email: inviteToken.email.toLowerCase().trim(),
         password: hashedPassword,
         role: inviteToken.role,
+        managerId: inviteToken.invitedById || null,
       },
       select: { id: true, name: true, email: true, role: true, avatar: true, createdAt: true },
     });
@@ -302,7 +237,7 @@ const acceptInvite = async (req, res, next) => {
   }
 };
 
-// Get current user
+// ─── Get current user ─────────────────────────────────────────
 const getMe = async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
@@ -316,7 +251,7 @@ const getMe = async (req, res, next) => {
 };
 
 module.exports = {
-  register, login, logout, refresh,
+  login, logout, refresh,
   forgotPassword, resetPassword,
-  invite, acceptInvite, getMe,
+  acceptInvite, getMe,
 };

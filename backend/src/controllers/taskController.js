@@ -1,6 +1,19 @@
 const prisma = require('../utils/prisma');
 const { paginate, paginatedResponse } = require('../utils/pagination');
 
+// Helper: get tasker IDs for scope filtering
+const getTaskerIdsForUser = async (user) => {
+  if (user.role === 'SUPER_ADMIN') return null;
+  if (user.role === 'ADMIN') {
+    const taskers = await prisma.user.findMany({
+      where: { managerId: user.id, deletedAt: null },
+      select: { id: true },
+    });
+    return taskers.map(t => t.id);
+  }
+  return [user.id];
+};
+
 const getTasks = async (req, res, next) => {
   try {
     const { page, limit, status, priority, projectId, assigneeId, category, search } = req.query;
@@ -11,8 +24,16 @@ const getTasks = async (req, res, next) => {
     if (projectId) where.projectId = projectId;
     if (assigneeId) where.assignedToId = assigneeId;
     if (category) where.category = category;
-    if (search) where.title = { contains: search };
-    if (req.user.role === 'TASKER') where.assignedToId = req.user.id;
+    if (search) where.title = { contains: search, mode: 'insensitive' };
+
+    // Role-based scoping
+    if (req.user.role === 'TASKER') {
+      where.assignedToId = req.user.id;
+    } else if (req.user.role === 'ADMIN') {
+      const taskerIds = await getTaskerIdsForUser(req.user);
+      where.assignedToId = { in: taskerIds };
+    }
+    // SUPER_ADMIN sees all
 
     const [tasks, total] = await Promise.all([
       prisma.task.findMany({
@@ -38,6 +59,15 @@ const createTask = async (req, res, next) => {
 
     // Taskers create tasks assigned to themselves
     const assignee = req.user.role === 'TASKER' ? req.user.id : (assignedToId || null);
+
+    // If Admin, verify assignee is their tasker
+    if (req.user.role === 'ADMIN' && assignee) {
+      const tasker = await prisma.user.findFirst({ where: { id: assignee, managerId: req.user.id } });
+      if (!tasker && assignee !== req.user.id) {
+        return res.status(403).json({ error: 'Can only assign tasks to your own taskers' });
+      }
+    }
+
     const task = await prisma.task.create({
       data: {
         title,
@@ -89,8 +119,8 @@ const updateTask = async (req, res, next) => {
 
     const data = {};
 
-    // Admin can edit everything
-    if (req.user.role === 'ADMIN') {
+    // SUPER_ADMIN and ADMIN can edit everything
+    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
       if (req.body.title) data.title = req.body.title;
       if (req.body.description !== undefined) data.description = req.body.description;
       if (req.body.priority) data.priority = req.body.priority;
@@ -111,7 +141,6 @@ const updateTask = async (req, res, next) => {
         if (!allowed.includes(newStatus)) {
           return res.status(403).json({ error: 'Taskers can only set IN_PROGRESS, IN_REVIEW, or SKIPPED' });
         }
-        // Cannot complete — must go through review
         if (newStatus === 'COMPLETED') {
           return res.status(403).json({ error: 'Tasks must be submitted for review. Only admins can mark as completed.' });
         }
@@ -125,7 +154,6 @@ const updateTask = async (req, res, next) => {
       if (newStatus === 'COMPLETED') {
         data.completedAt = new Date();
         data.reviewedAt = new Date();
-        // Calculate actual minutes if started
         if (existing.startedAt) {
           data.actualMinutes = Math.round((Date.now() - new Date(existing.startedAt).getTime()) / 60000);
         }
@@ -139,8 +167,8 @@ const updateTask = async (req, res, next) => {
       await prisma.statusHistory.create({ data: { taskId: existing.id, fromStatus: existing.status, toStatus: newStatus, changedById: req.user.id } });
     }
 
-    // Review fields (admin only)
-    if (req.user.role === 'ADMIN') {
+    // Review fields (admin/super admin only)
+    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
       if (req.body.reviewNote !== undefined) data.reviewNote = req.body.reviewNote;
       if (req.body.qualityScore !== undefined) data.qualityScore = parseInt(req.body.qualityScore);
       if (req.body.timeScore !== undefined) data.timeScore = parseInt(req.body.timeScore);
@@ -156,7 +184,6 @@ const updateTask = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// Tasker submits task for review
 const submitForReview = async (req, res, next) => {
   try {
     const existing = await prisma.task.findFirst({ where: { id: req.params.id, deletedAt: null } });
@@ -176,7 +203,6 @@ const submitForReview = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// Admin reviews task (approve or flag)
 const reviewTask = async (req, res, next) => {
   try {
     const existing = await prisma.task.findFirst({ where: { id: req.params.id, deletedAt: null } });
@@ -210,7 +236,6 @@ const reviewTask = async (req, res, next) => {
     });
     await prisma.statusHistory.create({ data: { taskId: existing.id, fromStatus: existing.status, toStatus: data.status, changedById: req.user.id } });
 
-    // Notify tasker
     if (existing.assignedToId) {
       const msg = action === 'approve' ? `Task approved: ${existing.title}` : `Task flagged: ${existing.title} — ${data.flagReason}`;
       await prisma.notification.create({ data: { userId: existing.assignedToId, message: msg, type: action === 'approve' ? 'TASK_APPROVED' : 'TASK_FLAGGED' } });
@@ -232,6 +257,14 @@ const getOverdueTasks = async (req, res, next) => {
     const { page, limit } = req.query;
     const { skip, take, page: p, limit: l } = paginate(page, limit);
     const where = { deletedAt: null, status: { notIn: ['COMPLETED', 'SKIPPED'] }, dueDate: { lt: new Date() } };
+
+    if (req.user.role === 'TASKER') {
+      where.assignedToId = req.user.id;
+    } else if (req.user.role === 'ADMIN') {
+      const taskerIds = await getTaskerIdsForUser(req.user);
+      where.assignedToId = { in: taskerIds };
+    }
+
     const [tasks, total] = await Promise.all([
       prisma.task.findMany({ where, skip, take, include: { project: { select: { id: true, name: true } }, assignedTo: { select: { id: true, name: true, avatar: true } } }, orderBy: { dueDate: 'asc' } }),
       prisma.task.count({ where }),

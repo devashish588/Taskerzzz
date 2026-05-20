@@ -1,18 +1,49 @@
 const prisma = require('../utils/prisma');
 
+// Helper: get tasker IDs for scope filtering
+const getTaskerIdsForUser = async (user) => {
+  if (user.role === 'SUPER_ADMIN') return null; // null means no filter
+  if (user.role === 'ADMIN') {
+    const taskers = await prisma.user.findMany({
+      where: { managerId: user.id, isActive: true, deletedAt: null },
+      select: { id: true },
+    });
+    return taskers.map(t => t.id);
+  }
+  return [user.id]; // TASKER sees only their own
+};
+
+const buildTaskFilter = (taskerIds) => {
+  const where = { deletedAt: null };
+  if (taskerIds !== null) {
+    where.assignedToId = { in: taskerIds };
+  }
+  return where;
+};
+
 const getOverview = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
+    const base = buildTaskFilter(taskerIds);
+
+    const projectWhere = { deletedAt: null };
+    if (req.user.role === 'ADMIN') projectWhere.createdById = req.user.id;
+    if (req.user.role === 'TASKER') projectWhere.members = { some: { userId: req.user.id } };
+
+    const taskerWhere = { role: 'TASKER', isActive: true, deletedAt: null };
+    if (req.user.role === 'ADMIN') taskerWhere.managerId = req.user.id;
+
     const [totalProjects, totalTaskers, totalTasks, completed, assigned, inProgress, inReview, flagged, skipped, overdue] = await Promise.all([
-      prisma.project.count({ where: { deletedAt: null } }),
-      prisma.user.count({ where: { role: 'TASKER', isActive: true } }),
-      prisma.task.count({ where: { deletedAt: null } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'COMPLETED' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'ASSIGNED' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'IN_PROGRESS' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'IN_REVIEW' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'FLAGGED' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'SKIPPED' } }),
-      prisma.task.count({ where: { deletedAt: null, status: { notIn: ['COMPLETED', 'SKIPPED'] }, dueDate: { lt: new Date() } } }),
+      prisma.project.count({ where: projectWhere }),
+      req.user.role === 'TASKER' ? 0 : prisma.user.count({ where: taskerWhere }),
+      prisma.task.count({ where: base }),
+      prisma.task.count({ where: { ...base, status: 'COMPLETED' } }),
+      prisma.task.count({ where: { ...base, status: 'ASSIGNED' } }),
+      prisma.task.count({ where: { ...base, status: 'IN_PROGRESS' } }),
+      prisma.task.count({ where: { ...base, status: 'IN_REVIEW' } }),
+      prisma.task.count({ where: { ...base, status: 'FLAGGED' } }),
+      prisma.task.count({ where: { ...base, status: 'SKIPPED' } }),
+      prisma.task.count({ where: { ...base, status: { notIn: ['COMPLETED', 'SKIPPED'] }, dueDate: { lt: new Date() } } }),
     ]);
     res.json({ totalProjects, totalTaskers, totalTasks, completed, assigned, inProgress, inReview, flagged, skipped, overdue });
   } catch (error) { next(error); }
@@ -20,12 +51,14 @@ const getOverview = async (req, res, next) => {
 
 const getTasksOverTime = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
     const days = parseInt(req.query.days) || 30;
     const startDate = new Date(); startDate.setDate(startDate.getDate() - days);
-    const tasks = await prisma.task.findMany({
-      where: { completedAt: { gte: startDate }, deletedAt: null, status: 'COMPLETED' },
-      select: { completedAt: true },
-    });
+
+    const where = { completedAt: { gte: startDate }, deletedAt: null, status: 'COMPLETED' };
+    if (taskerIds !== null) where.assignedToId = { in: taskerIds };
+
+    const tasks = await prisma.task.findMany({ where, select: { completedAt: true } });
     const dateMap = {};
     for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); dateMap[d.toISOString().split('T')[0]] = 0; }
     tasks.forEach((t) => { const key = t.completedAt.toISOString().split('T')[0]; if (dateMap[key] !== undefined) dateMap[key]++; });
@@ -35,25 +68,37 @@ const getTasksOverTime = async (req, res, next) => {
 
 const getByStatus = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
     const statuses = ['ASSIGNED', 'IN_PROGRESS', 'IN_REVIEW', 'COMPLETED', 'FLAGGED', 'SKIPPED'];
-    const counts = await Promise.all(statuses.map((s) => prisma.task.count({ where: { status: s, deletedAt: null } })));
+    const base = buildTaskFilter(taskerIds);
+    const counts = await Promise.all(statuses.map((s) => prisma.task.count({ where: { ...base, status: s } })));
     res.json({ data: statuses.map((status, i) => ({ status, count: counts[i] })) });
   } catch (error) { next(error); }
 };
 
 const getByPriority = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
     const priorities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-    const counts = await Promise.all(priorities.map((p) => prisma.task.count({ where: { priority: p, deletedAt: null } })));
+    const base = buildTaskFilter(taskerIds);
+    const counts = await Promise.all(priorities.map((p) => prisma.task.count({ where: { ...base, priority: p } })));
     res.json({ data: priorities.map((priority, i) => ({ priority, count: counts[i] })) });
   } catch (error) { next(error); }
 };
 
 const getByProject = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
+    const projectWhere = { deletedAt: null };
+    if (req.user.role === 'ADMIN') projectWhere.createdById = req.user.id;
+    if (req.user.role === 'TASKER') projectWhere.members = { some: { userId: req.user.id } };
+
+    const taskFilter = {};
+    if (taskerIds !== null) taskFilter.assignedToId = { in: taskerIds };
+
     const projects = await prisma.project.findMany({
-      where: { deletedAt: null },
-      select: { id: true, name: true, tasks: { where: { deletedAt: null }, select: { status: true } } },
+      where: projectWhere,
+      select: { id: true, name: true, tasks: { where: { deletedAt: null, ...taskFilter }, select: { status: true } } },
     });
     const data = projects.map((p) => {
       const total = p.tasks.length; const done = p.tasks.filter((t) => t.status === 'COMPLETED').length;
@@ -65,8 +110,12 @@ const getByProject = async (req, res, next) => {
 
 const getTaskerPerformance = async (req, res, next) => {
   try {
+    const taskerWhere = { role: 'TASKER', isActive: true, deletedAt: null };
+    if (req.user.role === 'ADMIN') taskerWhere.managerId = req.user.id;
+    if (req.user.role === 'TASKER') taskerWhere.id = req.user.id;
+
     const taskers = await prisma.user.findMany({
-      where: { role: 'TASKER', isActive: true },
+      where: taskerWhere,
       select: {
         id: true, name: true, avatar: true, dailyTarget: true,
         assignedTasks: { where: { deletedAt: null }, select: { status: true, dueDate: true, qualityScore: true, timeScore: true } },
@@ -106,17 +155,22 @@ const getTaskerTimeline = async (req, res, next) => {
 
 const getReviewMetrics = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
+    const base = buildTaskFilter(taskerIds);
+
     const [totalReviewed, approved, flaggedCount, inReview] = await Promise.all([
-      prisma.task.count({ where: { deletedAt: null, reviewedAt: { not: null } } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'COMPLETED', reviewedAt: { not: null } } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'FLAGGED' } }),
-      prisma.task.count({ where: { deletedAt: null, status: 'IN_REVIEW' } }),
+      prisma.task.count({ where: { ...base, reviewedAt: { not: null } } }),
+      prisma.task.count({ where: { ...base, status: 'COMPLETED', reviewedAt: { not: null } } }),
+      prisma.task.count({ where: { ...base, status: 'FLAGGED' } }),
+      prisma.task.count({ where: { ...base, status: 'IN_REVIEW' } }),
     ]);
     const approvalRate = totalReviewed > 0 ? Math.round((approved / totalReviewed) * 100) : 0;
 
-    // Most flagged taskers
+    const taskerWhere = { role: 'TASKER', isActive: true, deletedAt: null };
+    if (req.user.role === 'ADMIN') taskerWhere.managerId = req.user.id;
+
     const taskers = await prisma.user.findMany({
-      where: { role: 'TASKER', isActive: true },
+      where: taskerWhere,
       select: {
         id: true, name: true,
         assignedTasks: { where: { deletedAt: null, status: 'FLAGGED' }, select: { id: true } },
@@ -132,19 +186,22 @@ const getReviewMetrics = async (req, res, next) => {
 
 const getProductivity = async (req, res, next) => {
   try {
+    const taskerIds = await getTaskerIdsForUser(req.user);
     const days = parseInt(req.query.days) || 7;
     const startDate = new Date(); startDate.setDate(startDate.getDate() - days);
+
+    const where = { deletedAt: null, completedAt: { gte: startDate }, status: 'COMPLETED' };
+    if (taskerIds !== null) where.assignedToId = { in: taskerIds };
+
     const tasks = await prisma.task.findMany({
-      where: { deletedAt: null, completedAt: { gte: startDate }, status: 'COMPLETED' },
+      where,
       select: { completedAt: true, estimatedMinutes: true, actualMinutes: true, assignedToId: true, qualityScore: true, timeScore: true },
     });
 
-    // Daily productivity
     const dailyMap = {};
     for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - (days - 1 - i)); dailyMap[d.toISOString().split('T')[0]] = 0; }
     tasks.forEach((t) => { const key = t.completedAt.toISOString().split('T')[0]; if (dailyMap[key] !== undefined) dailyMap[key]++; });
 
-    // Avg quality & time scores
     const scored = tasks.filter((t) => t.qualityScore != null);
     const avgQuality = scored.length > 0 ? Math.round(scored.reduce((s, t) => s + t.qualityScore, 0) / scored.length) : 0;
     const timeScoredTasks = tasks.filter((t) => t.timeScore != null);

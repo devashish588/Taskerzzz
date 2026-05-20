@@ -50,8 +50,26 @@ export const analyticsApi = {
 };
 
 export const authApi = {
-  invite: (email) => api.post('/auth/invite', { email }),
   acceptInvite: (data) => api.post('/auth/accept-invite', data),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
   resetPassword: (data) => api.post('/auth/reset-password', data),
+};
+
+// ─── Super Admin APIs ─────────────────────────────────────────
+export const superAdminApi = {
+  createAdmin: (data) => api.post('/super-admin/admins', data),
+  getAdmins: (params) => api.get('/super-admin/admins', { params }),
+  getAdmin: (id) => api.get(`/super-admin/admins/${id}`),
+  deactivateAdmin: (id) => api.delete(`/super-admin/admins/${id}`),
+  getAnalytics: () => api.get('/super-admin/analytics'),
+};
+
+// ─── Admin APIs ───────────────────────────────────────────────
+export const adminApi = {
+  inviteTasker: (email) => api.post('/admin/invite-tasker', { email }),
+  getTaskers: () => api.get('/admin/taskers'),
+  getTasker: (id) => api.get(`/admin/taskers/${id}`),
+  deactivateTasker: (id) => api.delete(`/admin/taskers/${id}`),
+  getAnalytics: () => api.get('/admin/analytics'),
+  getTaskerAnalytics: (id, days) => api.get(`/admin/analytics/tasker/${id}`, { params: { days } }),
 };

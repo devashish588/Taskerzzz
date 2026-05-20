@@ -7,18 +7,36 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id          String   @id @default(cuid())
-  name        String
-  email       String   @unique
-  password    String
-  role        String   @default("TASKER")
-  avatar      String?
-  isActive    Boolean  @default(true)
-  dailyTarget Int      @default(15)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  TASKER
+}
 
+model User {
+  id          String    @id @default(cuid())
+  name        String
+  email       String    @unique
+  password    String
+  role        Role      @default(TASKER)
+  avatar      String?
+  isActive    Boolean   @default(true)
+  dailyTarget Int       @default(15)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Hierarchy: Super Admin creates Admins
+  createdById  String?
+  createdBy    User?   @relation("CreatedBy", fields: [createdById], references: [id])
+  createdUsers User[]  @relation("CreatedBy")
+
+  // Hierarchy: Admin manages Taskers (max 5 enforced in service)
+  managerId    String?
+  manager      User?   @relation("ManagedBy", fields: [managerId], references: [id])
+  taskers      User[]  @relation("ManagedBy")
+
+  // Existing relations
   createdProjects  Project[]       @relation("ProjectCreator")
   projectMembers   ProjectMember[]
   assignedTasks    Task[]          @relation("TaskAssignee")
@@ -161,13 +179,14 @@ model RefreshToken {
 }
 
 model InviteToken {
-  id        String   @id @default(cuid())
-  email     String
-  token     String   @unique
-  role      String   @default("TASKER")
-  expiresAt DateTime
-  used      Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  email       String
+  token       String   @unique
+  role        String   @default("TASKER")
+  invitedById String?
+  expiresAt   DateTime
+  used        Boolean  @default(false)
+  createdAt   DateTime @default(now())
 
   @@map("invite_tokens")
 }

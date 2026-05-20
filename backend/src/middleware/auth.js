@@ -13,7 +13,7 @@ const authenticate = async (req, res, next) => {
     const decoded = verifyAccessToken(token);
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, name: true, email: true, role: true, isActive: true, avatar: true },
+      select: { id: true, name: true, email: true, role: true, isActive: true, avatar: true, managerId: true },
     });
 
     if (!user || !user.isActive) {
@@ -30,18 +30,43 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-const adminOnly = (req, res, next) => {
-  if (req.user?.role !== 'ADMIN') {
+// Only SUPER_ADMIN can access
+const superAdminOnly = (req, res, next) => {
+  if (req.user?.role !== 'SUPER_ADMIN') {
+    return res.status(403).json({ error: 'Super Admin access only' });
+  }
+  next();
+};
+
+// SUPER_ADMIN or ADMIN can access
+const adminOrAbove = (req, res, next) => {
+  if (!['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role)) {
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();
 };
 
-const taskerOrAdmin = (req, res, next) => {
-  if (!req.user || !['ADMIN', 'TASKER'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Access denied' });
-  }
+// Any authenticated user
+const anyRole = (req, res, next) => {
   next();
 };
 
-module.exports = { authenticate, adminOnly, taskerOrAdmin };
+// Scope guard — ensures ADMIN queries only return their own taskers' data
+const scopeGuard = async (req, res, next) => {
+  if (req.user.role === 'ADMIN') {
+    // Get list of tasker IDs managed by this admin
+    const taskers = await prisma.user.findMany({
+      where: { managerId: req.user.id, isActive: true },
+      select: { id: true },
+    });
+    req.scopeFilter = { managerId: req.user.id };
+    req.taskerIds = taskers.map(t => t.id);
+  } else if (req.user.role === 'TASKER') {
+    req.scopeFilter = { id: req.user.id };
+    req.taskerIds = [req.user.id];
+  }
+  // SUPER_ADMIN has no scope filter — sees everything
+  next();
+};
+
+module.exports = { authenticate, superAdminOnly, adminOrAbove, anyRole, scopeGuard };

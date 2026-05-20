@@ -2,13 +2,13 @@ const prisma = require('../utils/prisma');
 const bcrypt = require('bcryptjs');
 const { paginate, paginatedResponse } = require('../utils/pagination');
 
-// Get all users (Admin only)
+// Get all users (Admin or above)
 const getUsers = async (req, res, next) => {
   try {
     const { page, limit, search, role } = req.query;
     const { skip, take, page: p, limit: l } = paginate(page, limit);
 
-    const where = {};
+    const where = { deletedAt: null };
     if (search) {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },
@@ -16,6 +16,11 @@ const getUsers = async (req, res, next) => {
       ];
     }
     if (role) where.role = role;
+
+    // Scope: Admin sees only their taskers
+    if (req.user.role === 'ADMIN') {
+      where.managerId = req.user.id;
+    }
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({
@@ -73,8 +78,8 @@ const updateUser = async (req, res, next) => {
     if (req.body.name) data.name = req.body.name;
     if (req.body.avatar !== undefined) data.avatar = req.body.avatar;
 
-    // Only admin can change role and isActive
-    if (req.user.role === 'ADMIN') {
+    // Admin/Super Admin can change role and isActive
+    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
       if (req.body.role) data.role = req.body.role;
       if (req.body.isActive !== undefined) data.isActive = req.body.isActive;
     }
@@ -96,7 +101,7 @@ const updateUser = async (req, res, next) => {
   }
 };
 
-// Delete user (Admin only - deactivate)
+// Delete user (deactivate)
 const deleteUser = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -136,14 +141,12 @@ const getUserStats = async (req, res, next) => {
       prisma.task.count({ where: { assignedToId: id, status: 'ASSIGNED', deletedAt: null } }),
     ]);
 
-    // Today's tasks
     const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
     const [todayAssigned, todayCompleted] = await Promise.all([
       prisma.task.count({ where: { assignedToId: id, deletedAt: null, createdAt: { gte: todayStart } } }),
       prisma.task.count({ where: { assignedToId: id, status: 'COMPLETED', deletedAt: null, completedAt: { gte: todayStart } } }),
     ]);
 
-    // Avg quality and time scores
     const scoredTasks = await prisma.task.findMany({
       where: { assignedToId: id, deletedAt: null, status: 'COMPLETED', qualityScore: { not: null } },
       select: { qualityScore: true, timeScore: true },
@@ -168,7 +171,7 @@ const getUserStats = async (req, res, next) => {
   }
 };
 
-// Set daily target (Admin only)
+// Set daily target
 const setDailyTarget = async (req, res, next) => {
   try {
     const { dailyTarget } = req.body;
