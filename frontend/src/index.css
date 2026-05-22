@@ -37,19 +37,19 @@
    LIGHT MODE THEME
    ============================================ */
 html.light {
-  --color-base-950: #f8f9fa;
-  --color-base-900: #f0f2f5;
-  --color-base-800: #e7eaed;
-  --color-base-700: #d9dde1;
-  --color-base-600: #cbd0d7;
-  --color-base-500: #b8c1c8;
-  --color-base-400: #a8b1ba;
+  --color-base-950: #ffffff;
+  --color-base-900: #f8f9fc;
+  --color-base-800: #f0f3f8;
+  --color-base-700: #e8ecf2;
+  --color-base-600: #dfe4eb;
+  --color-base-500: #d1d8e4;
+  --color-base-400: #b8c3d0;
   --color-base-300: #8a93a0;
-  --color-base-200: #6c7580;
-  --color-base-100: #4e5661;
-  --color-accent: #1a7d7a;
-  --color-accent-light: #24a49e;
-  --color-accent-dark: #0f5452;
+  --color-base-200: #556b7c;
+  --color-base-100: #2c3e50;
+  --color-accent: #0d8782;
+  --color-accent-light: #1a9b96;
+  --color-accent-dark: #065958;
 }
 
 html.light body {
@@ -681,6 +681,10 @@ code, .mono { font-family: var(--font-mono); }
   overflow: hidden;
 }
 
+html.light .login-page {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f9fc 50%, #eef3f8 100%);
+}
+
 .login-ambient {
   position: absolute;
   border-radius: 50%;
@@ -696,12 +700,20 @@ code, .mono { font-family: var(--font-mono); }
   background: rgba(0, 106, 103, 0.06);
 }
 
+html.light .login-ambient--1 {
+  background: rgba(13, 135, 130, 0.12);
+}
+
 .login-ambient--2 {
   width: 350px;
   height: 350px;
   bottom: 20%;
   right: 20%;
   background: rgba(255, 244, 183, 0.03);
+}
+
+html.light .login-ambient--2 {
+  background: rgba(255, 244, 183, 0.08);
 }
 
 .login-container {
@@ -732,12 +744,20 @@ code, .mono { font-family: var(--font-mono); }
   box-shadow: 0 4px 16px rgba(0, 106, 103, 0.2);
 }
 
+html.light .login-logo-icon {
+  box-shadow: 0 4px 16px rgba(13, 135, 130, 0.25);
+}
+
 .login-logo-text {
   font-family: var(--font-heading);
   font-size: 1.4rem;
   font-weight: 800;
   color: #fff;
   letter-spacing: -0.02em;
+}
+
+html.light .login-logo-text {
+  color: var(--color-accent-dark);
 }
 
 .login-subtitle {
@@ -757,6 +777,11 @@ code, .mono { font-family: var(--font-mono); }
   margin-bottom: 20px;
 }
 
+html.light .login-tabs {
+  background: rgba(0, 11, 88, 0.06);
+  border-color: #d9e3eb;
+}
+
 .login-tab {
   flex: 1;
   display: flex;
@@ -774,14 +799,28 @@ code, .mono { font-family: var(--font-mono); }
   transition: all 0.15s;
 }
 
+html.light .login-tab {
+  color: #8a93a0;
+}
+
 .login-tab:hover {
   color: #fff;
+}
+
+html.light .login-tab:hover {
+  color: var(--color-accent);
 }
 
 .login-tab--active {
   background: rgba(0, 106, 103, 0.15);
   color: var(--color-cream);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+html.light .login-tab--active {
+  background: rgba(13, 135, 130, 0.1);
+  color: var(--color-accent);
+  box-shadow: 0 1px 4px rgba(13, 135, 130, 0.1);
 }
 
 .login-form {
@@ -815,13 +854,28 @@ code, .mono { font-family: var(--font-mono); }
   width: 100%;
 }
 
+html.light .login-input {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: #d9e3eb;
+  color: var(--color-base-100);
+}
+
 .login-input:focus {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px rgba(0, 106, 103, 0.1);
 }
 
+html.light .login-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(13, 135, 130, 0.12);
+}
+
 .login-input::placeholder {
   color: var(--color-base-500);
+}
+
+html.light .login-input::placeholder {
+  color: #a8b1ba;
 }
 
 .login-input-wrap {
@@ -876,6 +930,11 @@ code, .mono { font-family: var(--font-mono); }
 .login-submit:hover:not(:disabled) {
   box-shadow: 0 4px 20px rgba(0, 106, 103, 0.3);
   transform: translateY(-1px);
+}
+
+html.light .login-submit:hover:not(:disabled) {
+  box-shadow: 0 6px 24px rgba(13, 135, 130, 0.25);
+  transform: translateY(-2px);
 }
 
 html.light .login-submit:hover:not(:disabled) {
@@ -959,6 +1018,237 @@ html.light .login-submit:hover:not(:disabled) {
   margin-top: 8px;
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
+}
+
+/* ============================================
+   LOGIN PAGE - Forgot Password & Demo Dropdown
+   ============================================ */
+
+.login-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.login-forgot-link {
+  font-size: 0.72rem;
+  color: var(--color-accent-light);
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+.login-forgot-link:hover {
+  color: var(--color-cream);
+  text-decoration: underline;
+}
+
+html.light .login-forgot-link {
+  color: var(--color-accent);
+}
+
+html.light .login-forgot-link:hover {
+  color: var(--color-accent-dark);
+}
+
+.login-demo-wrapper {
+  margin-top: 12px;
+  position: relative;
+}
+
+.login-demo-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 49, 97, 0.4);
+  background: rgba(0, 11, 88, 0.2);
+  color: #dce4ec;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+html.light .login-demo-toggle {
+  border-color: rgba(0, 11, 88, 0.15);
+  background: rgba(0, 11, 88, 0.06);
+  color: var(--color-base-100);
+}
+
+.login-demo-toggle:hover {
+  border-color: rgba(0, 106, 103, 0.5);
+  background: rgba(0, 106, 103, 0.1);
+}
+
+html.light .login-demo-toggle:hover {
+  border-color: var(--color-accent);
+  background: rgba(26, 125, 122, 0.12);
+}
+
+.login-demo-toggle-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.login-demo-chevron {
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.login-demo-chevron.open {
+  transform: rotate(180deg);
+}
+
+.login-demo-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 6px;
+  background: var(--color-base-950);
+  border: 1px solid rgba(0, 49, 97, 0.4);
+  border-radius: 10px;
+  padding: 12px 0;
+  z-index: 100;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  max-height: 380px;
+  overflow-y: auto;
+  animation: slideDown 0.2s ease;
+}
+
+html.light .login-demo-dropdown {
+  background: #fff;
+  border-color: rgba(0, 11, 88, 0.15);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.login-demo-group {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(0, 49, 97, 0.2);
+}
+
+html.light .login-demo-group {
+  border-bottom-color: rgba(0, 11, 88, 0.1);
+}
+
+.login-demo-group:last-of-type {
+  border-bottom: none;
+}
+
+.login-demo-group-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--color-cream);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+html.light .login-demo-group-title {
+  color: var(--color-accent);
+}
+
+.login-demo-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: left;
+  font-family: inherit;
+}
+
+.login-demo-item:hover {
+  background: rgba(0, 106, 103, 0.15);
+}
+
+html.light .login-demo-item:hover {
+  background: rgba(26, 125, 122, 0.12);
+}
+
+.login-demo-item-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #dce4ec;
+}
+
+html.light .login-demo-item-name {
+  color: var(--color-base-100);
+}
+
+.login-demo-item-email {
+  font-size: 0.65rem;
+  color: var(--color-base-400);
+  font-family: var(--font-mono);
+}
+
+html.light .login-demo-item-email {
+  color: var(--color-base-300);
+}
+
+.login-demo-footer {
+  padding: 10px 14px;
+  background: rgba(0, 11, 88, 0.15);
+  border-top: 1px solid rgba(0, 49, 97, 0.2);
+}
+
+html.light .login-demo-footer {
+  background: rgba(0, 11, 88, 0.04);
+  border-top-color: rgba(0, 11, 88, 0.1);
+}
+
+.login-demo-hint {
+  text-align: center;
+  font-size: 0.65rem;
+  color: var(--color-base-500);
+  margin: 0;
+  font-family: var(--font-body);
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+}
+
+html.light .login-demo-hint {
+  color: var(--color-base-400);
+}
+
+.login-demo-hint strong {
+  font-weight: 700;
+  color: var(--color-cream);
+}
+
+html.light .login-demo-hint strong {
+  color: var(--color-accent);
 }
 
 @media (max-width: 480px) {

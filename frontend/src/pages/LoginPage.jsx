@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Zap, Eye, EyeOff, ArrowRight, Shield, UserCog, Users } from 'lucide-react';
+import { Zap, Eye, EyeOff, ArrowRight, Shield, UserCog, Users, ChevronDown } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import toast from 'react-hot-toast';
 
@@ -29,9 +29,25 @@ const SEED_USERS = {
 
 const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const demoRef = useRef(null);
   const { login } = useAuthStore();
   const navigate = useNavigate();
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm();
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (demoRef.current && !demoRef.current.contains(event.target)) {
+        setDemoOpen(false);
+      }
+    };
+
+    if (demoOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [demoOpen]);
 
   const onSubmit = async (data) => {
     try {
@@ -54,6 +70,12 @@ const LoginPage = () => {
   const fillDemo = (email, password) => {
     setValue('email', email);
     setValue('password', password);
+    setDemoOpen(false);
+  };
+
+  const handleForgotPassword = (e) => {
+    e.preventDefault();
+    toast.error('Password reset feature coming soon');
   };
 
   return (
@@ -74,7 +96,7 @@ const LoginPage = () => {
         {/* Form */}
         <form onSubmit={handleSubmit(onSubmit)} className="login-form">
           <div className="login-field">
-            <label className="login-label">Email</label>
+            <label className="login-label">Email Address</label>
             <input
               {...register('email', {
                 required: 'Email is required',
@@ -89,7 +111,12 @@ const LoginPage = () => {
           </div>
 
           <div className="login-field">
-            <label className="login-label">Password</label>
+            <div className="login-label-row">
+              <label className="login-label">Password</label>
+              <a href="#" className="login-forgot-link" onClick={handleForgotPassword}>
+                Forgot?
+              </a>
+            </div>
             <div className="login-input-wrap">
               <input
                 {...register('password', {
@@ -118,78 +145,90 @@ const LoginPage = () => {
               <span className="login-spinner" />
             ) : (
               <>
-                Sign In
+                Sign In with Email
                 <ArrowRight size={15} />
               </>
             )}
           </button>
         </form>
 
-        {/* Demo credentials */}
-        <div className="login-demo">
-          <p className="login-demo-label">Quick Access — Seeded Demo Accounts</p>
-          
-          {/* Super Admin */}
-          <div className="mb-3">
-            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <Shield size={12} /> Super Admin
-            </p>
-            <div className="grid gap-2">
-              {SEED_USERS.SUPER_ADMIN.map((user) => (
-                <button
-                  key={user.email}
-                  type="button"
-                  className="login-demo-btn text-left"
-                  onClick={() => fillDemo(user.email, user.password)}
-                >
-                  <span className="login-demo-role text-xs">{user.name}</span>
-                  <span className="login-demo-email text-[9px]">{user.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* Demo Dropdown */}
+        <div className="login-demo-wrapper" ref={demoRef}>
+          <button
+            type="button"
+            onClick={() => setDemoOpen(!demoOpen)}
+            className="login-demo-toggle"
+          >
+            <span className="login-demo-toggle-text">
+              <Users size={14} />
+              Quick Access — Demo Accounts
+            </span>
+            <ChevronDown size={16} className={`login-demo-chevron ${demoOpen ? 'open' : ''}`} />
+          </button>
 
-          {/* Admins */}
-          <div className="mb-3">
-            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <UserCog size={12} /> Admins
-            </p>
-            <div className="grid gap-2">
-              {SEED_USERS.ADMIN.map((user) => (
-                <button
-                  key={user.email}
-                  type="button"
-                  className="login-demo-btn text-left"
-                  onClick={() => fillDemo(user.email, user.password)}
-                >
-                  <span className="login-demo-role text-xs">{user.name}</span>
-                  <span className="login-demo-email text-[9px]">{user.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          {demoOpen && (
+            <div className="login-demo-dropdown">
+              {/* Super Admin */}
+              <div className="login-demo-group">
+                <div className="login-demo-group-title">
+                  <Shield size={13} /> Super Admin
+                </div>
+                {SEED_USERS.SUPER_ADMIN.map((user) => (
+                  <button
+                    key={user.email}
+                    type="button"
+                    className="login-demo-item"
+                    onClick={() => fillDemo(user.email, user.password)}
+                  >
+                    <span className="login-demo-item-name">{user.name}</span>
+                    <span className="login-demo-item-email">{user.email}</span>
+                  </button>
+                ))}
+              </div>
 
-          {/* Taskers */}
-          <div>
-            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <Users size={12} /> Taskers
-            </p>
-            <div className="grid gap-2">
-              {SEED_USERS.TASKER.map((user) => (
-                <button
-                  key={user.email}
-                  type="button"
-                  className="login-demo-btn text-left"
-                  onClick={() => fillDemo(user.email, user.password)}
-                >
-                  <span className="login-demo-role text-xs">{user.name}</span>
-                  <span className="login-demo-email text-[9px]">{user.email}</span>
-                </button>
-              ))}
+              {/* Admins */}
+              <div className="login-demo-group">
+                <div className="login-demo-group-title">
+                  <UserCog size={13} /> Admins
+                </div>
+                {SEED_USERS.ADMIN.map((user) => (
+                  <button
+                    key={user.email}
+                    type="button"
+                    className="login-demo-item"
+                    onClick={() => fillDemo(user.email, user.password)}
+                  >
+                    <span className="login-demo-item-name">{user.name}</span>
+                    <span className="login-demo-item-email">{user.email}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Taskers */}
+              <div className="login-demo-group">
+                <div className="login-demo-group-title">
+                  <Users size={13} /> Taskers
+                </div>
+                {SEED_USERS.TASKER.map((user) => (
+                  <button
+                    key={user.email}
+                    type="button"
+                    className="login-demo-item"
+                    onClick={() => fillDemo(user.email, user.password)}
+                  >
+                    <span className="login-demo-item-name">{user.name}</span>
+                    <span className="login-demo-item-email">{user.email}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="login-demo-footer">
+                <p className="login-demo-hint">
+                  <strong>Super Admin:</strong> SuperAdmin@123 • <strong>Admins:</strong> admin123 • <strong>Taskers:</strong> tasker123
+                </p>
+              </div>
             </div>
-          </div>
-          
-          <p className="login-demo-hint text-xs mt-3">Password: SuperAdmin@123 for Super Admin, admin123 for Admins, tasker123 for Taskers</p>
+          )}
         </div>
       </div>
     </div>
