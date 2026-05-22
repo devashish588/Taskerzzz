@@ -73,3 +73,16 @@ export const adminApi = {
   getAnalytics: () => api.get('/admin/analytics'),
   getTaskerAnalytics: (id, days) => api.get(`/admin/analytics/tasker/${id}`, { params: { days } }),
 };
+
+// ─── Messaging APIs ───────────────────────────────────────────
+export const messagesApi = {
+  getAllMessages: () => api.get('/messages'),
+  getConversation: (otherUserId) => api.get(`/messages/conversation/${otherUserId}`),
+  getConversationsList: () => api.get('/messages/list'),
+  sendMessage: (toId, content) => api.post('/messages/send', { toId, content }),
+  getUnreadCount: () => api.get('/messages/unread/count'),
+  markAsRead: (messageId) => api.patch(`/messages/${messageId}/read`),
+  deleteMessage: (messageId) => api.delete(`/messages/${messageId}`),
+  getNotifications: () => api.get('/notifications'),
+  markNotificationRead: (notificationId) => api.patch(`/notifications/${notificationId}/read`),
+};

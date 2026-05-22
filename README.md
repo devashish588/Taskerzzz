@@ -283,4 +283,4 @@ MIT
 
 ---
 
-Built with ❤️ by [Devashish](https://github.com/devashish588)
+Built with by [Devashish](https://github.com/devashish588)

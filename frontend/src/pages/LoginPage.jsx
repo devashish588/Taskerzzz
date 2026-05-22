@@ -5,6 +5,28 @@ import { Zap, Eye, EyeOff, ArrowRight, Shield, UserCog, Users } from 'lucide-rea
 import useAuthStore from '../store/authStore';
 import toast from 'react-hot-toast';
 
+const SEED_USERS = {
+  SUPER_ADMIN: [
+    { name: 'Super Admin', email: 'superadmin@taskflow.com', password: 'SuperAdmin@123' },
+  ],
+  ADMIN: [
+    { name: 'Rahul Sharma', email: 'admin@taskerzz.com', password: 'admin123' },
+    { name: 'Priya Patel', email: 'priya.admin@taskerzz.com', password: 'admin123' },
+  ],
+  TASKER: [
+    { name: 'Alice Johnson', email: 'alice@taskerzz.com', password: 'tasker123' },
+    { name: 'Bob Smith', email: 'bob@taskerzz.com', password: 'tasker123' },
+    { name: 'Charlie Davis', email: 'charlie@taskerzz.com', password: 'tasker123' },
+    { name: 'Diana Wilson', email: 'diana@taskerzz.com', password: 'tasker123' },
+    { name: 'Ethan Brown', email: 'ethan@taskerzz.com', password: 'tasker123' },
+    { name: 'Fiona Chen', email: 'fiona@taskerzz.com', password: 'tasker123' },
+    { name: 'George Kumar', email: 'george@taskerzz.com', password: 'tasker123' },
+    { name: 'Hannah Lee', email: 'hannah@taskerzz.com', password: 'tasker123' },
+    { name: 'Ivan Morales', email: 'ivan@taskerzz.com', password: 'tasker123' },
+    { name: 'Julia Roberts', email: 'julia@taskerzz.com', password: 'tasker123' },
+  ],
+};
+
 const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuthStore();
@@ -29,17 +51,9 @@ const LoginPage = () => {
     }
   };
 
-  const fillDemo = (type) => {
-    if (type === 'SUPER_ADMIN') {
-      setValue('email', 'superadmin@taskflow.com');
-      setValue('password', 'SuperAdmin@123');
-    } else if (type === 'ADMIN') {
-      setValue('email', 'admin@taskerzz.com');
-      setValue('password', 'admin123');
-    } else {
-      setValue('email', 'alice@taskerzz.com');
-      setValue('password', 'tasker123');
-    }
+  const fillDemo = (email, password) => {
+    setValue('email', email);
+    setValue('password', password);
   };
 
   return (
@@ -113,22 +127,69 @@ const LoginPage = () => {
 
         {/* Demo credentials */}
         <div className="login-demo">
-          <p className="login-demo-label">Quick Access — Demo Accounts</p>
-          <div className="login-demo-grid" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-            <button type="button" className="login-demo-btn" onClick={() => fillDemo('SUPER_ADMIN')}>
-              <span className="login-demo-role"><Shield size={10} style={{ display: 'inline', marginRight: 3 }} />Super Admin</span>
-              <span className="login-demo-email" style={{ fontSize: '0.6rem' }}>superadmin@taskflow.com</span>
-            </button>
-            <button type="button" className="login-demo-btn" onClick={() => fillDemo('ADMIN')}>
-              <span className="login-demo-role"><UserCog size={10} style={{ display: 'inline', marginRight: 3 }} />Admin</span>
-              <span className="login-demo-email" style={{ fontSize: '0.6rem' }}>admin@taskerzz.com</span>
-            </button>
-            <button type="button" className="login-demo-btn" onClick={() => fillDemo('TASKER')}>
-              <span className="login-demo-role"><Users size={10} style={{ display: 'inline', marginRight: 3 }} />Tasker</span>
-              <span className="login-demo-email" style={{ fontSize: '0.6rem' }}>alice@taskerzz.com</span>
-            </button>
+          <p className="login-demo-label">Quick Access — Seeded Demo Accounts</p>
+          
+          {/* Super Admin */}
+          <div className="mb-3">
+            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
+              <Shield size={12} /> Super Admin
+            </p>
+            <div className="grid gap-2">
+              {SEED_USERS.SUPER_ADMIN.map((user) => (
+                <button
+                  key={user.email}
+                  type="button"
+                  className="login-demo-btn text-left"
+                  onClick={() => fillDemo(user.email, user.password)}
+                >
+                  <span className="login-demo-role text-xs">{user.name}</span>
+                  <span className="login-demo-email text-[9px]">{user.email}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <p className="login-demo-hint">Passwords: SuperAdmin@123 / admin123 / tasker123</p>
+
+          {/* Admins */}
+          <div className="mb-3">
+            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
+              <UserCog size={12} /> Admins
+            </p>
+            <div className="grid gap-2">
+              {SEED_USERS.ADMIN.map((user) => (
+                <button
+                  key={user.email}
+                  type="button"
+                  className="login-demo-btn text-left"
+                  onClick={() => fillDemo(user.email, user.password)}
+                >
+                  <span className="login-demo-role text-xs">{user.name}</span>
+                  <span className="login-demo-email text-[9px]">{user.email}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Taskers */}
+          <div>
+            <p className="text-[10px] font-semibold text-base-300 uppercase tracking-wider mb-2 flex items-center gap-1">
+              <Users size={12} /> Taskers
+            </p>
+            <div className="grid gap-2">
+              {SEED_USERS.TASKER.map((user) => (
+                <button
+                  key={user.email}
+                  type="button"
+                  className="login-demo-btn text-left"
+                  onClick={() => fillDemo(user.email, user.password)}
+                >
+                  <span className="login-demo-role text-xs">{user.name}</span>
+                  <span className="login-demo-email text-[9px]">{user.email}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          <p className="login-demo-hint text-xs mt-3">Password: SuperAdmin@123 for Super Admin, admin123 for Admins, tasker123 for Taskers</p>
         </div>
       </div>
     </div>

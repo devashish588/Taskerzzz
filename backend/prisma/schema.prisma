@@ -44,8 +44,11 @@ model User {
   comments         Comment[]
   attachments      Attachment[]
   notifications    Notification[]
+  sentNotifications Notification[] @relation("NotificationFrom")
   statusChanges    StatusHistory[] @relation("StatusChanger")
   refreshTokens    RefreshToken[]
+  sentMessages     Message[]       @relation("MessageFrom")
+  receivedMessages Message[]       @relation("MessageTo")
 
   @@map("users")
 }
@@ -143,15 +146,41 @@ model Attachment {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  message   String
-  isRead    Boolean  @default(false)
-  type      String   @default("GENERAL")
-  createdAt DateTime @default(now())
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fromId          String?
+  from            User?    @relation("NotificationFrom", fields: [fromId], references: [id], onDelete: SetNull)
+  message         String
+  isRead          Boolean  @default(false)
+  type            String   @default("GENERAL") // GENERAL, MESSAGE, TASK_ASSIGNED, TASK_REVIEW, etc
+  relatedTaskId   String?
+  createdAt       DateTime @default(now())
 
   @@map("notifications")
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  fromId      String
+  from        User     @relation("MessageFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId        String
+  to          User     @relation("MessageTo", fields: [toId], references: [id], onDelete: Cascade)
+  content     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("messages")
+}
+
+model Conversation {
+  id          String   @id @default(cuid())
+  participantIds String[] // Array of user IDs
+  lastMessage String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@map("conversations")
 }
 
 model StatusHistory {

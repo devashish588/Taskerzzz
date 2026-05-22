@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 @theme {
+  /* ─── Dark Mode (default) ─────────────────────────────────────────── */
   --color-base-950: #000611;
   --color-base-900: #000B58;
   --color-base-800: #001245;
@@ -30,6 +31,42 @@
   --font-heading: 'Syne', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --font-body: 'Inter', sans-serif;
+}
+
+/* ============================================
+   LIGHT MODE THEME
+   ============================================ */
+html.light {
+  --color-base-950: #f8f9fa;
+  --color-base-900: #f0f2f5;
+  --color-base-800: #e7eaed;
+  --color-base-700: #d9dde1;
+  --color-base-600: #cbd0d7;
+  --color-base-500: #b8c1c8;
+  --color-base-400: #a8b1ba;
+  --color-base-300: #8a93a0;
+  --color-base-200: #6c7580;
+  --color-base-100: #4e5661;
+  --color-accent: #1a7d7a;
+  --color-accent-light: #24a49e;
+  --color-accent-dark: #0f5452;
+}
+
+html.light body {
+  background-color: var(--color-base-950);
+  color: var(--color-base-100);
+}
+
+html.light h1, html.light h2, html.light h3, html.light h4, html.light h5, html.light h6 {
+  color: var(--color-base-100);
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: var(--color-base-400);
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-base-300);
 }
 
 /* ============================================
@@ -535,17 +572,15 @@ code, .mono { font-family: var(--font-mono); }
    KANBAN BOARD
    ============================================ */
 .kanban-board {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
-  overflow-x: auto;
   padding-bottom: 8px;
   min-height: 400px;
 }
 
 .kanban-column {
-  min-width: 260px;
-  max-width: 300px;
-  flex: 1;
+  min-width: 0;
   background: rgba(0, 11, 88, 0.25);
   border: 1px solid rgba(0, 49, 97, 0.4);
   border-radius: 10px;
@@ -841,6 +876,10 @@ code, .mono { font-family: var(--font-mono); }
 .login-submit:hover:not(:disabled) {
   box-shadow: 0 4px 20px rgba(0, 106, 103, 0.3);
   transform: translateY(-1px);
+}
+
+html.light .login-submit:hover:not(:disabled) {
+  box-shadow: 0 4px 20px rgba(26, 125, 122, 0.2);
 }
 
 .login-submit:disabled {

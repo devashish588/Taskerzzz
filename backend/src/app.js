@@ -26,6 +26,7 @@ const commentRoutes = require('./routes/commentRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const messagesRoutes = require('./routes/messagesRoutes');
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use('/api', commentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api', messagesRoutes);
 
 // ── Serve frontend static files ──────────────────────────────
 const frontendDist = path.join(__dirname, '../../frontend/dist');
