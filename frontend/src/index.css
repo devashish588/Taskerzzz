@@ -309,7 +309,8 @@ html.light .sidebar-link--active {
 }
 
 .sidebar-link--collapsed {
-  border-color: rgba(240, 80, 110, 0.2);
+  justify-content: center;
+  padding: 10px;
 }
 
 html.light .sidebar-link--danger {
@@ -320,8 +321,6 @@ html.light .sidebar-link--danger:hover {
   background: rgba(214, 58, 74, 0.1);
   color: #d63a4a;
   border-color: rgba(214, 58, 74, 0.2);
-  justify-content: center;
-  padding: 10px;
 }
 
 .sidebar-link--danger {
@@ -331,6 +330,7 @@ html.light .sidebar-link--danger:hover {
 .sidebar-link--danger:hover {
   background: rgba(240, 80, 110, 0.1);
   color: var(--color-danger-light);
+  border-color: rgba(240, 80, 110, 0.2);
 }
 
 .sidebar-footer {
@@ -412,6 +412,16 @@ html.light .app-header-btn:hover {
 }
 
 .app-header-menu {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-base-200);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   transition: all 0.15s;
 }
 
@@ -427,16 +437,6 @@ html.light .app-header-menu {
 html.light .app-header-menu:hover {
   background: #e8ecf1;
   color: var(--color-accent);
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-base-200);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
 }
 
 /* ============================================
@@ -717,6 +717,11 @@ html.light .data-table tr:hover td {
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
+  justify-content: center;
+  z-index: 50;
+  animation: fadeIn 0.15s ease-out;
+}
+
 html.light .modal-overlay {
   background: rgba(0, 6, 17, 0.4);
 }
@@ -734,12 +739,7 @@ html.light .modal-overlay {
 
 html.light .modal-content {
   background: #fff;
-  border-color: rgba(0, 147, 125, 0.2)4px;
-  padding: 24px;
-  max-width: 600px;
-  width: 92%;
-  max-height: 85vh;
-  overflow-y: auto;
+  border-color: rgba(0, 147, 125, 0.2);
 }
 
 /* ============================================
@@ -821,12 +821,11 @@ html.light .modal-content {
     display: flex;
     width: 280px;
     transform: translateX(-100%);
-    transition1;
+    transition: transform 0.25s ease;
+    z-index: 51;
   }
 
   .sidebar--mobile.sidebar--mobile-open {
-    transform: translateX(0);
-    z-index: 51mobile-open {
     transform: translateX(0);
   }
 
@@ -1128,9 +1127,9 @@ html.light .login-input::placeholder {
   transform: translateY(-1px);
 }
 
-html.light .login-submit:hover0, 147, 125, 0.2);
-  transform: translateY(-2px
-  box-shadow: 0 4px 20px rgba(26, 125, 122, 0.2);
+html.light .login-submit:hover:not(:disabled) {
+  box-shadow: 0 6px 24px rgba(0, 147, 125, 0.2);
+  transform: translateY(-2px);
 }
 
 .login-submit:disabled {
@@ -1286,7 +1285,7 @@ html.light .login-demo-toggle:hover {
   background: rgba(26, 125, 122, 0.12);
 }
 
-.login-demo-toggle-0, 147, 125, 0.1
+.login-demo-toggle-text {
   display: flex;
   align-items: center;
   gap: 8px;
