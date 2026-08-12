@@ -73,17 +73,19 @@ app.use(errorHandler);
 
 const prisma = require('./utils/prisma');
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, async () => {
-  console.log(`\n  Taskerzz running on http://localhost:${PORT}`);
-  console.log(`  Environment: ${process.env.NODE_ENV || 'development'}`);
-  try {
-    await prisma.$connect();
-    console.log('  ✅ Database connected\n');
-  } catch (err) {
-    console.error('  ❌ Database connection failed:', err.message, '\n');
-  }
-});
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, async () => {
+    console.log(`\n  Taskerzz running on http://localhost:${PORT}`);
+    console.log(`  Environment: ${process.env.NODE_ENV || 'development'}`);
+    try {
+      await prisma.$connect();
+      console.log('  ✅ Database connected\n');
+    } catch (err) {
+      console.error('  ❌ Database connection failed:', err.message, '\n');
+    }
+  });
+}
 
 module.exports = app;
 
