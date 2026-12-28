@@ -11,21 +11,21 @@ const Header = ({ title, onMenuToggle }) => {
   const [showMessaging, setShowMessaging] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Load unread message count
+  // Unread message count: on load, then every 30s while the tab is visible.
   useEffect(() => {
+    const loadUnreadCount = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await messagesApi.getUnreadCount();
+        setUnreadCount(res.data.data.unreadCount);
+      } catch (err) {
+        console.error(err);
+      }
+    };
     loadUnreadCount();
-    const interval = setInterval(loadUnreadCount, 5000);
+    const interval = setInterval(loadUnreadCount, 30000);
     return () => clearInterval(interval);
   }, []);
-
-  const loadUnreadCount = async () => {
-    try {
-      const res = await messagesApi.getUnreadCount();
-      setUnreadCount(res.data.data.unreadCount);
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   return (
     <>

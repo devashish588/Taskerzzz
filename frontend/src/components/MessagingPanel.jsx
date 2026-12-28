@@ -19,14 +19,14 @@ const MessagingPanel = ({ onClose }) => {
     loadConversations();
   }, []);
 
-  const loadConversations = async () => {
+  async function loadConversations() {
     try {
       const res = await messagesApi.getConversationsList();
       setConversations(res.data.data);
     } catch (err) {
       console.error(err);
     }
-  };
+  }
 
   // Load all users for starting new conversations
   useEffect(() => {
@@ -35,14 +35,14 @@ const MessagingPanel = ({ onClose }) => {
     }
   }, [showUserList]);
 
-  const loadAllUsers = async () => {
+  async function loadAllUsers() {
     try {
       const res = await messagesApi.getContacts();
       setAllUsers(res.data.data);
     } catch (err) {
       console.error(err);
     }
-  };
+  }
 
   // Load messages for selected user
   useEffect(() => {
@@ -51,7 +51,7 @@ const MessagingPanel = ({ onClose }) => {
     }
   }, [selectedUser]);
 
-  const loadMessages = async () => {
+  async function loadMessages() {
     if (!selectedUser) return;
     setLoading(true);
     try {
@@ -62,7 +62,7 @@ const MessagingPanel = ({ onClose }) => {
       toast.error('Failed to load messages');
     }
     setLoading(false);
-  };
+  }
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
