@@ -13,7 +13,7 @@
     "db:migrate": "npm run db:migrate --prefix backend"
   },
   "engines": {
-    "node": ">=20.19.0"
+    "node": "22.x"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
