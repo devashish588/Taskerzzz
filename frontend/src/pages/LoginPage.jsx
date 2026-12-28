@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 
 const SEED_USERS = {
   SUPER_ADMIN: [
-    { name: 'Super Admin', email: 'superadmin@taskflow.com', password: 'SuperAdmin@123' },
+    { name: 'Super Admin', email: 'superadmin@taskerzz.com', password: 'SuperAdmin@123' },
   ],
   ADMIN: [
     { name: 'Rahul Sharma', email: 'admin@taskerzz.com', password: 'admin123' },
@@ -49,6 +49,8 @@ const LoginPage = () => {
     }
   }, [demoOpen]);
 
+  const [demoLoading, setDemoLoading] = useState(null);
+
   const onSubmit = async (data) => {
     try {
       const res = await login(data.email, data.password);
@@ -67,15 +69,13 @@ const LoginPage = () => {
     }
   };
 
-  const fillDemo = (email, password) => {
+  // One click signs straight in as the chosen demo account.
+  const loginAsDemo = async (email, password) => {
     setValue('email', email);
     setValue('password', password);
-    setDemoOpen(false);
-  };
-
-  const handleForgotPassword = (e) => {
-    e.preventDefault();
-    toast.error('Password reset feature coming soon');
+    setDemoLoading(email);
+    await onSubmit({ email, password });
+    setDemoLoading(null);
   };
 
   return (
@@ -111,12 +111,7 @@ const LoginPage = () => {
           </div>
 
           <div className="login-field">
-            <div className="login-label-row">
-              <label className="login-label">Password</label>
-              <a href="#" className="login-forgot-link" onClick={handleForgotPassword}>
-                Forgot?
-              </a>
-            </div>
+            <label className="login-label">Password</label>
             <div className="login-input-wrap">
               <input
                 {...register('password', {
@@ -178,7 +173,8 @@ const LoginPage = () => {
                     key={user.email}
                     type="button"
                     className="login-demo-item"
-                    onClick={() => fillDemo(user.email, user.password)}
+                    disabled={demoLoading !== null}
+                    onClick={() => loginAsDemo(user.email, user.password)}
                   >
                     <span className="login-demo-item-name">{user.name}</span>
                     <span className="login-demo-item-email">{user.email}</span>
@@ -196,7 +192,8 @@ const LoginPage = () => {
                     key={user.email}
                     type="button"
                     className="login-demo-item"
-                    onClick={() => fillDemo(user.email, user.password)}
+                    disabled={demoLoading !== null}
+                    onClick={() => loginAsDemo(user.email, user.password)}
                   >
                     <span className="login-demo-item-name">{user.name}</span>
                     <span className="login-demo-item-email">{user.email}</span>
@@ -214,7 +211,8 @@ const LoginPage = () => {
                     key={user.email}
                     type="button"
                     className="login-demo-item"
-                    onClick={() => fillDemo(user.email, user.password)}
+                    disabled={demoLoading !== null}
+                    onClick={() => loginAsDemo(user.email, user.password)}
                   >
                     <span className="login-demo-item-name">{user.name}</span>
                     <span className="login-demo-item-email">{user.email}</span>
@@ -224,7 +222,7 @@ const LoginPage = () => {
 
               <div className="login-demo-footer">
                 <p className="login-demo-hint">
-                  <strong>Super Admin:</strong> SuperAdmin@123 • <strong>Admins:</strong> admin123 • <strong>Taskers:</strong> tasker123
+                  Click any account to sign in. Demo data resets every day.
                 </p>
               </div>
             </div>

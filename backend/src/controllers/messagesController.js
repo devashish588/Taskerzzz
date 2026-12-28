@@ -1,9 +1,40 @@
-const { prisma } = require('../utils/prisma');
+const prisma = require('../utils/prisma');
+
+const CONTACT_SELECT = { id: true, name: true, email: true, avatar: true, role: true };
+
+// Who a user can start a conversation with:
+//   Super Admin - everyone; Admin - Super Admins and their own taskers; Tasker - their admin.
+function contactsWhere(user) {
+  const active = { isActive: true, deletedAt: null, id: { not: user.id } };
+  if (user.role === 'SUPER_ADMIN') return active;
+  if (user.role === 'ADMIN') return { ...active, OR: [{ role: 'SUPER_ADMIN' }, { managerId: user.id }] };
+  return { ...active, id: user.managerId || '__none__' };
+}
+
+// You can message your contacts, and reply to anyone who has messaged you.
+async function canMessage(user, toId) {
+  const contact = await prisma.user.findFirst({ where: { AND: [contactsWhere(user), { id: toId }] }, select: { id: true } });
+  if (contact) return true;
+  const recipient = await prisma.user.findFirst({ where: { id: toId, isActive: true, deletedAt: null }, select: { id: true } });
+  if (!recipient) return false;
+  const theyWrote = await prisma.message.findFirst({ where: { fromId: toId, toId: user.id }, select: { id: true } });
+  return Boolean(theyWrote);
+}
+
+// ── People you can start a conversation with ──────────────────────
+exports.getContacts = async (req, res, next) => {
+  try {
+    const contacts = await prisma.user.findMany({ where: contactsWhere(req.user), select: CONTACT_SELECT, orderBy: { name: 'asc' } });
+    res.status(200).json({ data: contacts });
+  } catch (err) {
+    next(err);
+  }
+};
 
 // ── Get all messages for current user ──────────────────────────────
 exports.getAllMessages = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const messages = await prisma.message.findMany({
       where: {
         OR: [{ fromId: userId }, { toId: userId }]
@@ -23,7 +54,7 @@ exports.getAllMessages = async (req, res, next) => {
 // ── Get conversation with a specific user ──────────────────────────
 exports.getConversation = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { otherUserId } = req.params;
 
     const messages = await prisma.message.findMany({
@@ -59,7 +90,7 @@ exports.getConversation = async (req, res, next) => {
 // ── Get list of recent conversations ───────────────────────────────
 exports.getConversationsList = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     // Get all unique users in conversations
     const messages = await prisma.message.findMany({
@@ -113,17 +144,19 @@ exports.getConversationsList = async (req, res, next) => {
 // ── Send a message ────────────────────────────────────────────────
 exports.sendMessage = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { toId, content } = req.body;
 
     if (!toId || !content?.trim()) {
       return res.status(400).json({ message: 'Recipient and message content required' });
     }
 
-    // Verify recipient exists
-    const recipient = await prisma.user.findUnique({ where: { id: toId } });
-    if (!recipient) {
-      return res.status(404).json({ message: 'Recipient not found' });
+    if (toId === userId) {
+      return res.status(400).json({ message: 'You cannot message yourself' });
+    }
+
+    if (!(await canMessage(req.user, toId))) {
+      return res.status(403).json({ message: 'You can only message people in your team' });
     }
 
     // Create message
@@ -158,7 +191,7 @@ exports.sendMessage = async (req, res, next) => {
 // ── Get unread message count ──────────────────────────────────────
 exports.getUnreadCount = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     const unreadCount = await prisma.message.count({
       where: {
@@ -178,6 +211,9 @@ exports.markAsRead = async (req, res, next) => {
   try {
     const { messageId } = req.params;
 
+    const owned = await prisma.message.findFirst({ where: { id: messageId, toId: req.user.id }, select: { id: true } });
+    if (!owned) return res.status(404).json({ message: 'Message not found' });
+
     const message = await prisma.message.update({
       where: { id: messageId },
       data: { isRead: true },
@@ -196,7 +232,7 @@ exports.markAsRead = async (req, res, next) => {
 // ── Get unread notifications ──────────────────────────────────────
 exports.getNotifications = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     const notifications = await prisma.notification.findMany({
       where: { userId },
@@ -218,10 +254,11 @@ exports.markNotificationRead = async (req, res, next) => {
   try {
     const { notificationId } = req.params;
 
-    await prisma.notification.update({
-      where: { id: notificationId },
+    const { count } = await prisma.notification.updateMany({
+      where: { id: notificationId, userId: req.user.id },
       data: { isRead: true }
     });
+    if (count === 0) return res.status(404).json({ message: 'Notification not found' });
 
     res.status(200).json({ message: 'Notification marked as read' });
   } catch (err) {
@@ -232,7 +269,7 @@ exports.markNotificationRead = async (req, res, next) => {
 // ── Delete a message ──────────────────────────────────────────────
 exports.deleteMessage = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { messageId } = req.params;
 
     const message = await prisma.message.findUnique({ where: { id: messageId } });

@@ -1,6 +1,10 @@
 const prisma = require('../utils/prisma');
 const bcrypt = require('bcryptjs');
 const { paginate, paginatedResponse } = require('../utils/pagination');
+const { canViewUser, canManageUser, isSuperAdmin } = require('../utils/access');
+const { isProtectedDemoAccount } = require('../demo/accounts');
+
+const DEMO_LOCKED = { error: 'Demo accounts are locked: their password, role and status can\'t be changed.' };
 
 // Get all users (Admin or above)
 const getUsers = async (req, res, next) => {
@@ -52,11 +56,7 @@ const getUser = async (req, res, next) => {
     });
 
     if (!user) return res.status(404).json({ error: 'User not found' });
-
-    // Taskers can only view their own profile
-    if (req.user.role === 'TASKER' && req.user.id !== req.params.id) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
+    if (!(await canViewUser(req.user, req.params.id))) return res.status(403).json({ error: 'Access denied' });
 
     res.json({ user });
   } catch (error) {
@@ -65,29 +65,41 @@ const getUser = async (req, res, next) => {
 };
 
 // Update user
+// - Anyone: their own name, avatar and password.
+// - Admins: name and active status of their own taskers.
+// - Super Admin: name, active status and role (ADMIN/TASKER) of anyone but themselves.
+// Nobody changes another person's password here, and nobody can grant SUPER_ADMIN.
 const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-
-    // Taskers can only update their own profile
-    if (req.user.role === 'TASKER' && req.user.id !== id) {
+    const isSelf = req.user.id === id;
+    if (!isSelf && !(await canManageUser(req.user, id))) {
       return res.status(403).json({ error: 'Access denied' });
     }
+
+    const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+    if (!target) return res.status(404).json({ error: 'User not found' });
 
     const data = {};
     if (req.body.name) data.name = req.body.name;
     if (req.body.avatar !== undefined) data.avatar = req.body.avatar;
 
-    // Admin/Super Admin can change role and isActive
-    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
-      if (req.body.role) data.role = req.body.role;
-      if (req.body.isActive !== undefined) data.isActive = req.body.isActive;
-    }
-
-    // Password change
     if (req.body.password) {
+      if (!isSelf) return res.status(403).json({ error: 'You can only change your own password' });
+      if (String(req.body.password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
       data.password = await bcrypt.hash(req.body.password, 12);
     }
+
+    if (!isSelf && req.body.isActive !== undefined) data.isActive = Boolean(req.body.isActive);
+
+    if (req.body.role !== undefined) {
+      if (isSelf || !isSuperAdmin(req.user)) return res.status(403).json({ error: 'Only the Super Admin can change roles' });
+      if (!['ADMIN', 'TASKER'].includes(req.body.role)) return res.status(400).json({ error: 'Role must be ADMIN or TASKER' });
+      data.role = req.body.role;
+    }
+
+    const locksDemo = data.password !== undefined || data.isActive !== undefined || data.role !== undefined;
+    if (locksDemo && isProtectedDemoAccount(target.email)) return res.status(403).json(DEMO_LOCKED);
 
     const user = await prisma.user.update({
       where: { id },
@@ -109,6 +121,11 @@ const deleteUser = async (req, res, next) => {
     if (id === req.user.id) {
       return res.status(400).json({ error: 'Cannot deactivate your own account' });
     }
+    if (!(await canManageUser(req.user, id))) return res.status(403).json({ error: 'Access denied' });
+
+    const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (isProtectedDemoAccount(target.email)) return res.status(403).json(DEMO_LOCKED);
 
     await prisma.user.update({
       where: { id },
@@ -125,9 +142,7 @@ const deleteUser = async (req, res, next) => {
 const getUserStats = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (req.user.role === 'TASKER' && req.user.id !== id) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
+    if (!(await canViewUser(req.user, id))) return res.status(403).json({ error: 'Access denied' });
 
     const user = await prisma.user.findUnique({ where: { id }, select: { dailyTarget: true } });
     const [total, completed, inProgress, inReview, flagged, skipped, overdue, assigned] = await Promise.all([
@@ -175,6 +190,7 @@ const getUserStats = async (req, res, next) => {
 const setDailyTarget = async (req, res, next) => {
   try {
     const { dailyTarget } = req.body;
+    if (!(await canManageUser(req.user, req.params.id))) return res.status(403).json({ error: 'Access denied' });
     if (!dailyTarget || dailyTarget < 1) return res.status(400).json({ error: 'Invalid daily target' });
     const user = await prisma.user.update({
       where: { id: req.params.id },

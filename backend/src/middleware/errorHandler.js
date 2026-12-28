@@ -37,9 +37,11 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ error: 'Token expired' });
   }
 
-  const statusCode = err.statusCode || 500;
+  // Client errors (bad JSON, too large, ...) explain themselves; server errors stay generic
+  // so database or stack details never reach the browser.
+  const statusCode = err.statusCode || err.status || 500;
   res.status(statusCode).json({
-    error: err.message || 'Internal server error',
+    error: statusCode < 500 ? err.message : 'Internal server error',
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

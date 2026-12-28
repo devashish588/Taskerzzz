@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Send, X, Loader } from 'lucide-react';
-import { messagesApi, usersApi } from '../api/modules';
+import { messagesApi } from '../api/modules';
 import useAuthStore from '../store/authStore';
 import toast from 'react-hot-toast';
 
@@ -19,14 +19,14 @@ const MessagingPanel = ({ onClose }) => {
     loadConversations();
   }, []);
 
-  const loadConversations = async () => {
+  async function loadConversations() {
     try {
       const res = await messagesApi.getConversationsList();
-      setConversations(res.data);
+      setConversations(res.data.data);
     } catch (err) {
       console.error(err);
     }
-  };
+  }
 
   // Load all users for starting new conversations
   useEffect(() => {
@@ -35,15 +35,14 @@ const MessagingPanel = ({ onClose }) => {
     }
   }, [showUserList]);
 
-  const loadAllUsers = async () => {
+  async function loadAllUsers() {
     try {
-      const res = await usersApi.getAll({ limit: 100 });
-      // Filter out current user
-      setAllUsers(res.data.data.filter(u => u.id !== currentUser.id));
+      const res = await messagesApi.getContacts();
+      setAllUsers(res.data.data);
     } catch (err) {
       console.error(err);
     }
-  };
+  }
 
   // Load messages for selected user
   useEffect(() => {
@@ -52,18 +51,18 @@ const MessagingPanel = ({ onClose }) => {
     }
   }, [selectedUser]);
 
-  const loadMessages = async () => {
+  async function loadMessages() {
     if (!selectedUser) return;
     setLoading(true);
     try {
       const res = await messagesApi.getConversation(selectedUser.id);
-      setMessages(res.data);
+      setMessages(res.data.data);
     } catch (err) {
       console.error(err);
       toast.error('Failed to load messages');
     }
     setLoading(false);
-  };
+  }
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -71,12 +70,12 @@ const MessagingPanel = ({ onClose }) => {
 
     try {
       const res = await messagesApi.sendMessage(selectedUser.id, newMessage);
-      setMessages([...messages, res.data]);
+      setMessages([...messages, res.data.data]);
       setNewMessage('');
       loadConversations();
     } catch (err) {
       console.error(err);
-      toast.error('Failed to send message');
+      toast.error(err.response?.data?.message || 'Failed to send message');
     }
   };
 

@@ -1,4 +1,6 @@
 const crypto = require('crypto');
+const { clampDays } = require('../utils/access');
+const { isProtectedDemoAccount } = require('../demo/accounts');
 const prisma = require('../utils/prisma');
 const { sendInviteEmail } = require('../utils/email');
 
@@ -128,6 +130,7 @@ const deactivateTasker = async (req, res, next) => {
     });
 
     if (!tasker) return res.status(404).json({ error: 'Tasker not found or not in your team' });
+    if (isProtectedDemoAccount(tasker.email)) return res.status(403).json({ error: 'Demo accounts can\'t be deactivated.' });
 
     await prisma.user.update({
       where: { id: req.params.id },
@@ -183,7 +186,7 @@ const getTaskerAnalytics = async (req, res, next) => {
     });
     if (!tasker) return res.status(404).json({ error: 'Tasker not found or not in your team' });
 
-    const days = parseInt(req.query.days) || 30;
+    const days = clampDays(req.query.days);
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
 

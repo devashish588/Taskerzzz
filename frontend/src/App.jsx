@@ -1,33 +1,42 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import useAuthStore from './store/authStore';
 import useThemeStore from './store/themeStore';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import InvitePage from './pages/InvitePage';
+const InvitePage = lazy(() => import('./pages/InvitePage'));
 
 // Admin pages
-import AdminDashboard from './pages/admin/Dashboard';
-import Analytics from './pages/admin/Analytics';
-import Projects from './pages/admin/Projects';
-import ProjectDetail from './pages/admin/ProjectDetail';
-import Tasks from './pages/admin/Tasks';
-import TaskDetail from './pages/admin/TaskDetail';
-import Team from './pages/admin/Team';
-import Settings from './pages/admin/Settings';
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
+const Analytics = lazy(() => import('./pages/admin/Analytics'));
+const Projects = lazy(() => import('./pages/admin/Projects'));
+const ProjectDetail = lazy(() => import('./pages/admin/ProjectDetail'));
+const Tasks = lazy(() => import('./pages/admin/Tasks'));
+const TaskDetail = lazy(() => import('./pages/admin/TaskDetail'));
+const Team = lazy(() => import('./pages/admin/Team'));
+const Settings = lazy(() => import('./pages/admin/Settings'));
 
 // Tasker pages
-import TaskerDashboard from './pages/tasker/Dashboard';
-import MyTasks from './pages/tasker/MyTasks';
+const TaskerDashboard = lazy(() => import('./pages/tasker/Dashboard'));
+const MyTasks = lazy(() => import('./pages/tasker/MyTasks'));
 
 // Super Admin pages
-import SuperAdminDashboard from './pages/superadmin/Dashboard';
-import AdminList from './pages/superadmin/AdminList';
-import CreateAdmin from './pages/superadmin/CreateAdmin';
-import AdminDetail from './pages/superadmin/AdminDetail';
+const SuperAdminDashboard = lazy(() => import('./pages/superadmin/Dashboard'));
+const AdminList = lazy(() => import('./pages/superadmin/AdminList'));
+const CreateAdmin = lazy(() => import('./pages/superadmin/CreateAdmin'));
+const AdminDetail = lazy(() => import('./pages/superadmin/AdminDetail'));
 
 import { Toaster } from 'react-hot-toast';
+
+const FullPageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-base-950">
+    <div className="flex flex-col items-center gap-4">
+      <div className="w-12 h-12 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+      <p className="text-base-300 text-sm font-mono">Loading Taskerzz...</p>
+    </div>
+  </div>
+);
 
 const RoleRedirect = () => {
   const { user } = useAuthStore();
@@ -42,19 +51,11 @@ function App() {
 
   useEffect(() => { initTheme(); checkAuth(); }, [checkAuth, initTheme]);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-base-950">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-          <p className="text-base-300 text-sm font-mono">Loading Taskerzz...</p>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <FullPageLoader />;
 
   return (
     <BrowserRouter>
+      <Suspense fallback={<FullPageLoader />}>
       <Routes>
         {/* Public */}
         <Route path="/login" element={<LoginPage />} />
@@ -90,6 +91,7 @@ function App() {
         {/* Catch-all: redirect based on role */}
         <Route path="*" element={<RoleRedirect />} />
       </Routes>
+      </Suspense>
       <Toaster position="top-right" toastOptions={{ className: 'toast-custom', duration: 3000 }} />
     </BrowserRouter>
   );

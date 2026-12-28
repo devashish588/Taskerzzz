@@ -3,11 +3,13 @@ const crypto = require('crypto');
 const prisma = require('../utils/prisma');
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
 const { sendInviteEmail, sendPasswordResetEmail } = require('../utils/email');
+const { isProtectedDemoAccount } = require('../demo/accounts');
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  // Frontend and API share one origin, so cookies never need to cross sites.
+  sameSite: 'lax',
   path: '/',
 };
 
@@ -26,20 +28,14 @@ const login = async (req, res, next) => {
       where: { email: normalizedEmail },
     });
 
-    if (!user) {
-      console.error('LOGIN FAILED: No user found for email:', normalizedEmail);
+    // Same answer for unknown email and wrong password, so emails can't be probed.
+    const isMatch = user ? await bcrypt.compare(password, user.password) : false;
+    if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     if (!user.isActive) {
-      console.error('LOGIN FAILED: Account deactivated for:', normalizedEmail);
       return res.status(403).json({ success: false, message: 'Account is deactivated' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      console.error('LOGIN FAILED: Password mismatch for:', normalizedEmail);
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     const accessToken = generateAccessToken(user);
@@ -59,8 +55,7 @@ const login = async (req, res, next) => {
     const { password: _, ...userData } = user;
     return res.status(200).json({ success: true, token: accessToken, user: userData });
   } catch (err) {
-    console.error('LOGIN ERROR:', err);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    return next(err);
   }
 };
 
@@ -169,6 +164,12 @@ const resetPassword = async (req, res, next) => {
     if (!resetToken || resetToken.used || resetToken.expiresAt < new Date()) {
       return res.status(400).json({ success: false, message: 'Invalid or expired reset token' });
     }
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
+    }
+    if (isProtectedDemoAccount(resetToken.email)) {
+      return res.status(403).json({ success: false, message: 'Demo account passwords can\'t be changed' });
+    }
 
     const hashedPassword = await bcrypt.hash(password, 12);
     await prisma.user.update({
@@ -198,6 +199,9 @@ const acceptInvite = async (req, res, next) => {
 
     if (!inviteToken || inviteToken.used || inviteToken.expiresAt < new Date()) {
       return res.status(400).json({ success: false, message: 'Invalid or expired invite token' });
+    }
+    if (!name?.trim() || !password || String(password).length < 8) {
+      return res.status(400).json({ success: false, message: 'Name and a password of at least 8 characters are required' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);

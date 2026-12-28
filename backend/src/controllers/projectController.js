@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { paginate, paginatedResponse } = require('../utils/pagination');
+const { canAccessProject, findAccessibleProject, canAssignTo } = require('../utils/access');
 
 const getProjects = async (req, res, next) => {
   try {
@@ -64,7 +65,7 @@ const getProject = async (req, res, next) => {
       },
     });
     if (!project) return res.status(404).json({ error: 'Project not found' });
-    if (req.user.role === 'TASKER' && !project.members.some((m) => m.userId === req.user.id)) return res.status(403).json({ error: 'Access denied' });
+    if (!(await canAccessProject(req.user, project))) return res.status(403).json({ error: 'Access denied' });
     const total = project.tasks.length;
     const done = project.tasks.filter((t) => t.status === 'COMPLETED').length;
     res.json({ project: { ...project, progress: total > 0 ? Math.round((done / total) * 100) : 0, taskStats: { total, done } } });
@@ -73,6 +74,7 @@ const getProject = async (req, res, next) => {
 
 const updateProject = async (req, res, next) => {
   try {
+    if (!(await findAccessibleProject(req.user, req.params.id))) return res.status(404).json({ error: 'Project not found' });
     const { name, description, status, startDate, deadline } = req.body;
     const project = await prisma.project.update({
       where: { id: req.params.id },
@@ -85,6 +87,7 @@ const updateProject = async (req, res, next) => {
 
 const deleteProject = async (req, res, next) => {
   try {
+    if (!(await findAccessibleProject(req.user, req.params.id))) return res.status(404).json({ error: 'Project not found' });
     await prisma.project.update({ where: { id: req.params.id }, data: { deletedAt: new Date() } });
     res.json({ message: 'Project deleted' });
   } catch (error) { next(error); }
@@ -92,10 +95,10 @@ const deleteProject = async (req, res, next) => {
 
 const addMember = async (req, res, next) => {
   try {
-    // Admin can only add their own taskers
-    if (req.user.role === 'ADMIN') {
-      const tasker = await prisma.user.findFirst({ where: { id: req.body.userId, managerId: req.user.id } });
-      if (!tasker) return res.status(403).json({ error: 'Can only add your own taskers to projects' });
+    if (!(await findAccessibleProject(req.user, req.params.id))) return res.status(404).json({ error: 'Project not found' });
+    // Admins can only add their own taskers
+    if (!req.body.userId || !(await canAssignTo(req.user, req.body.userId))) {
+      return res.status(403).json({ error: 'Can only add your own taskers to projects' });
     }
 
     const member = await prisma.projectMember.create({
@@ -109,6 +112,7 @@ const addMember = async (req, res, next) => {
 
 const removeMember = async (req, res, next) => {
   try {
+    if (!(await findAccessibleProject(req.user, req.params.id))) return res.status(404).json({ error: 'Project not found' });
     await prisma.projectMember.deleteMany({ where: { projectId: req.params.id, userId: req.params.userId } });
     res.json({ message: 'Member removed' });
   } catch (error) { next(error); }

@@ -1,17 +1,18 @@
 {
-  "name": "taskflow-enterprise-backend",
+  "name": "taskerzz-backend",
   "version": "1.0.0",
-  "description": "TaskFlow Enterprise - Backend API",
+  "description": "Taskerzz API: Express + Prisma + PostgreSQL",
   "main": "src/app.js",
   "scripts": {
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
-    "build": "npx prisma generate",
-    "postinstall": "npx prisma generate",
-    "prisma:migrate": "npx prisma migrate dev",
-    "prisma:generate": "npx prisma generate",
-    "prisma:deploy": "npx prisma migrate deploy",
-    "seed": "node prisma/seed.js"
+    "build": "prisma generate",
+    "vercel-build": "node scripts/vercel-build.js",
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "seed": "node prisma/seed.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
   },
   "dependencies": {
     "@prisma/client": "^6.8.0",
@@ -20,17 +21,21 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "nodemailer": "^6.10.0",
-    "zod": "^3.24.4"
+    "nodemailer": "^11.4.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.9",
-    "prisma": "^6.8.0"
+    "prisma": "^6.8.0",
+    "supertest": "^7.3.2"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

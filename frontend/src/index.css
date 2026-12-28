@@ -1215,37 +1215,10 @@ html.light .login-submit:hover:not(:disabled) {
    LOGIN PAGE - Forgot Password & Demo Dropdown
    ============================================ */
 
-.login-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 
-.login-forgot-link {
-  font-size: 0.72rem;
-  color: var(--color-accent-light);
-  text-decoration: none;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  border: none;
-  background: none;
-  padding: 0;
-}
 
-.login-forgot-link:hover {
-  color: var(--color-cream);
-  text-decoration: underline;
-}
 
-html.light .login-forgot-link {
-  color: var(--color-accent);
-}
 
-html.light .login-forgot-link:hover {
-  color: var(--color-accent-dark);
-}
 
 .login-demo-wrapper {
   margin-top: 12px;

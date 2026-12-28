@@ -3,10 +3,10 @@
 A full-stack, production-ready task management platform built with a **3-tier role hierarchy** (Super Admin → Admin → Tasker). Features real-time analytics, role-scoped data isolation, and a modern glassmorphism UI.
 
 ![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat-square&logo=nodedotjs&logoColor=white)
-![React](https://img.shields.io/badge/React-18+-61DAFB?style=flat-square&logo=react&logoColor=black)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma&logoColor=white)
-![Railway](https://img.shields.io/badge/Deployed_on-Railway-0B0D0E?style=flat-square&logo=railway&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
 ---
 
@@ -69,22 +69,17 @@ ASSIGNED → IN_PROGRESS → IN_REVIEW → COMPLETED ✅
 
 | Layer | Technology |
 |-------|-----------|
-| **Frontend** | React 18, Vite, TailwindCSS, Zustand, React Hook Form, Recharts |
-| **Backend** | Node.js, Express.js, Prisma ORM |
-| **Database** | PostgreSQL (Railway) |
+| **Frontend** | React 19, Vite 8, Tailwind CSS 4, Zustand, React Hook Form, Recharts |
+| **Backend** | Node.js 22, Express 4, Prisma 6 |
+| **Database** | PostgreSQL on Neon |
 | **Auth** | JWT (access + refresh), bcryptjs, HTTP-only cookies |
-| **Deployment** | Railway (auto-deploy from GitHub) |
+| **Hosting** | Vercel Services (frontend + API in one project), daily demo reset schedule |
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- Node.js ≥ 20.x
-- PostgreSQL database
-- npm
-
-### 1. Clone & Install
+Prerequisites: Node.js 20.19+ and a PostgreSQL database (a free Neon database works).
 
 ```bash
 git clone https://github.com/devashish588/Taskerzzz.git
@@ -92,44 +87,33 @@ cd Taskerzzz
 npm run install:all
 ```
 
-### 2. Environment Variables
+Set these environment variables (in `backend/.env`, or pull them from Vercel with `vercel env pull`):
 
-Create `backend/.env`:
-
-```env
-DATABASE_URL="postgresql://user:password@localhost:5432/taskerzz"
-JWT_SECRET="your-secret-key-min-32-chars"
-JWT_REFRESH_SECRET="another-secret-key-min-32-chars"
-FRONTEND_URL="http://localhost:5173"
-PORT=5000
-NODE_ENV=development
-```
-
-### 3. Setup Database & Seed
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | Pooled Postgres connection string |
+| `DATABASE_URL_UNPOOLED` | Direct connection string, used by migrations |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Random strings of 32+ characters |
+| `CRON_SECRET` | Random string; protects the daily reset endpoint |
+| `DEMO_MODE` | `true` locks demo accounts and enables the daily reset |
+| `FRONTEND_URL` | Allowed CORS origin for local dev (`http://localhost:5173`) |
 
 ```bash
-cd backend
-npx prisma generate
-npx prisma db push
-node prisma/seed.js
+npm run db:migrate   # apply migrations
+npm run seed         # add demo data (only if the database is empty)
+npm run dev          # API on :5000, frontend on :5173
+npm test             # integration tests (use an isolated taskerzz_test schema)
 ```
-
-### 4. Run Development Server
-
-```bash
-# From root directory
-npm run dev
-```
-
-This starts both backend (`:5000`) and frontend (`:5173`) concurrently.
 
 ---
 
 ## 🔑 Demo Credentials
 
+Click any account on the login page to sign in. Demo data resets every day, and demo accounts can't be locked, deleted or have their password or role changed.
+
 | Role | Email | Password |
 |------|-------|----------|
-| **Super Admin** | `superadmin@taskflow.com` | `SuperAdmin@123` |
+| **Super Admin** | `superadmin@taskerzz.com` | `SuperAdmin@123` |
 | **Admin 1** | `admin@taskerzz.com` | `admin123` |
 | **Admin 2** | `priya.admin@taskerzz.com` | `admin123` |
 | **Tasker** | `alice@taskerzz.com` | `tasker123` |
@@ -145,7 +129,8 @@ Taskerzz/
 ├── backend/
 │   ├── prisma/
 │   │   ├── schema.prisma          # Database schema with Role enum
-│   │   └── seed.js                # Seeds 13 users, 5 projects, 32+ tasks
+│   │   ├── migrations/            # Baseline migration
+│   │   └── seed.js                # CLI: seeds demo data, --reset to wipe
 │   └── src/
 │       ├── app.js                 # Express server + CORS + routes
 │       ├── controllers/
@@ -213,7 +198,6 @@ Taskerzz/
 | POST | `/login` | Login (all roles) |
 | POST | `/logout` | Logout + clear tokens |
 | POST | `/refresh` | Rotate refresh token |
-| POST | `/forgot-password` | Send reset email |
 | POST | `/reset-password` | Reset with token |
 | POST | `/accept-invite` | Accept tasker invite |
 | GET | `/me` | Get current user |
@@ -245,22 +229,18 @@ All endpoints are **role-scoped** automatically:
 
 ---
 
-## 🚢 Railway Deployment
+## 🚢 Deployment (Vercel + Neon)
 
-### Environment Variables (set in Railway)
+`vercel.json` defines two Vercel Services: `frontend` (the Vite build) and `backend` (the Express app). Requests to `/api/*` go to the backend; everything else goes to the frontend.
 
-| Variable | Value |
-|----------|-------|
-| `DATABASE_URL` | `postgresql://...?sslmode=require` |
-| `JWT_SECRET` | Random 32+ char string |
-| `JWT_REFRESH_SECRET` | Random 32+ char string |
-| `FRONTEND_URL` | Your Railway app URL |
-| `NODE_ENV` | `production` |
-| `PORT` | `5000` |
+- Neon is connected through the Vercel Marketplace, which sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+- Production builds run `prisma migrate deploy`; preview builds skip migrations.
+- The `reset-demo` schedule calls `GET /api/cron/reset-demo` daily at 03:00 IST with `Authorization: Bearer $CRON_SECRET`, wiping and reseeding the demo data.
 
-### Build & Start Commands
-- **Build**: `cd backend && npm install --include=dev && npx prisma generate && cd ../frontend && npm install --include=dev && npm run build`
-- **Start**: `cd backend && npx prisma generate && npx prisma db push && (node prisma/seed.js || true) && node src/app.js`
+```bash
+vercel deploy          # preview
+vercel deploy --prod   # production
+```
 
 ---
 
@@ -270,7 +250,7 @@ The seed script creates a complete demo environment:
 
 - **13 users**: 1 Super Admin, 2 Admins, 10 Taskers
 - **5 projects**: Split across both admin teams
-- **32+ tasks**: All 6 statuses represented with realistic dates
+- **31 tasks**: All 6 statuses represented with realistic dates
 - **Status history**: Full audit trail for every task
 - **Comments**: Threaded discussions on tasks
 - **Scores**: Quality and time scores on completed tasks

@@ -1,4 +1,5 @@
 const bcrypt = require('bcryptjs');
+const { isProtectedDemoAccount } = require('../demo/accounts');
 const prisma = require('../utils/prisma');
 const { paginate, paginatedResponse } = require('../utils/pagination');
 
@@ -169,6 +170,7 @@ const deactivateAdmin = async (req, res, next) => {
     });
 
     if (!admin) return res.status(404).json({ error: 'Admin not found' });
+    if (isProtectedDemoAccount(admin.email)) return res.status(403).json({ error: 'Demo accounts can\'t be deactivated.' });
 
     if (admin.taskers.length > 0) {
       return res.status(400).json({

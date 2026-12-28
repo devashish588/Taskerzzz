@@ -1,5 +1,6 @@
 const prisma = require('../utils/prisma');
 const { paginate, paginatedResponse } = require('../utils/pagination');
+const { findAccessibleTask, findAccessibleProject, canAssignTo, canAccessTask } = require('../utils/access');
 
 // Helper: get tasker IDs for scope filtering
 const getTaskerIdsForUser = async (user) => {
@@ -57,15 +58,14 @@ const createTask = async (req, res, next) => {
     const { title, description, priority, projectId, assignedToId, dueDate, estimatedMinutes, category, notes } = req.body;
     if (!title || !projectId) return res.status(400).json({ error: 'Title and project are required' });
 
+    if (!(await findAccessibleProject(req.user, projectId))) {
+      return res.status(403).json({ error: 'You do not have access to this project' });
+    }
+
     // Taskers create tasks assigned to themselves
     const assignee = req.user.role === 'TASKER' ? req.user.id : (assignedToId || null);
-
-    // If Admin, verify assignee is their tasker
-    if (req.user.role === 'ADMIN' && assignee) {
-      const tasker = await prisma.user.findFirst({ where: { id: assignee, managerId: req.user.id } });
-      if (!tasker && assignee !== req.user.id) {
-        return res.status(403).json({ error: 'Can only assign tasks to your own taskers' });
-      }
+    if (!(await canAssignTo(req.user, assignee))) {
+      return res.status(403).json({ error: 'Can only assign tasks to your own taskers' });
     }
 
     const task = await prisma.task.create({
@@ -97,7 +97,7 @@ const getTask = async (req, res, next) => {
     const task = await prisma.task.findFirst({
       where: { id: req.params.id, deletedAt: null },
       include: {
-        project: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true, createdById: true } },
         assignedTo: { select: { id: true, name: true, avatar: true, email: true } },
         createdBy: { select: { id: true, name: true } },
         comments: { include: { user: { select: { id: true, name: true, avatar: true } } }, orderBy: { createdAt: 'desc' } },
@@ -106,16 +106,15 @@ const getTask = async (req, res, next) => {
       },
     });
     if (!task) return res.status(404).json({ error: 'Task not found' });
-    if (req.user.role === 'TASKER' && task.assignedToId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
+    if (!(await canAccessTask(req.user, task))) return res.status(403).json({ error: 'Access denied' });
     res.json({ task });
   } catch (error) { next(error); }
 };
 
 const updateTask = async (req, res, next) => {
   try {
-    const existing = await prisma.task.findFirst({ where: { id: req.params.id, deletedAt: null } });
+    const existing = await findAccessibleTask(req.user, req.params.id);
     if (!existing) return res.status(404).json({ error: 'Task not found' });
-    if (req.user.role === 'TASKER' && existing.assignedToId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
 
     const data = {};
 
@@ -126,8 +125,18 @@ const updateTask = async (req, res, next) => {
       if (req.body.priority) data.priority = req.body.priority;
       if (req.body.category !== undefined) data.category = req.body.category;
       if (req.body.estimatedMinutes !== undefined) data.estimatedMinutes = req.body.estimatedMinutes ? parseInt(req.body.estimatedMinutes) : null;
-      if (req.body.projectId) data.projectId = req.body.projectId;
-      if (req.body.assignedToId !== undefined) data.assignedToId = req.body.assignedToId;
+      if (req.body.projectId && req.body.projectId !== existing.projectId) {
+        if (!(await findAccessibleProject(req.user, req.body.projectId))) {
+          return res.status(403).json({ error: 'You do not have access to that project' });
+        }
+        data.projectId = req.body.projectId;
+      }
+      if (req.body.assignedToId !== undefined) {
+        if (!(await canAssignTo(req.user, req.body.assignedToId || null))) {
+          return res.status(403).json({ error: 'Can only assign tasks to your own taskers' });
+        }
+        data.assignedToId = req.body.assignedToId || null;
+      }
       if (req.body.dueDate !== undefined) data.dueDate = req.body.dueDate ? new Date(req.body.dueDate) : null;
     }
 
@@ -186,9 +195,8 @@ const updateTask = async (req, res, next) => {
 
 const submitForReview = async (req, res, next) => {
   try {
-    const existing = await prisma.task.findFirst({ where: { id: req.params.id, deletedAt: null } });
+    const existing = await findAccessibleTask(req.user, req.params.id);
     if (!existing) return res.status(404).json({ error: 'Task not found' });
-    if (req.user.role === 'TASKER' && existing.assignedToId !== req.user.id) return res.status(403).json({ error: 'Access denied' });
     if (!['IN_PROGRESS', 'FLAGGED'].includes(existing.status)) {
       return res.status(400).json({ error: 'Only in-progress or flagged tasks can be submitted for review' });
     }
@@ -205,7 +213,7 @@ const submitForReview = async (req, res, next) => {
 
 const reviewTask = async (req, res, next) => {
   try {
-    const existing = await prisma.task.findFirst({ where: { id: req.params.id, deletedAt: null } });
+    const existing = await findAccessibleTask(req.user, req.params.id);
     if (!existing) return res.status(404).json({ error: 'Task not found' });
 
     const { action, reviewNote, qualityScore, timeScore, flagReason } = req.body;
@@ -247,6 +255,7 @@ const reviewTask = async (req, res, next) => {
 
 const deleteTask = async (req, res, next) => {
   try {
+    if (!(await findAccessibleTask(req.user, req.params.id))) return res.status(404).json({ error: 'Task not found' });
     await prisma.task.update({ where: { id: req.params.id }, data: { deletedAt: new Date() } });
     res.json({ message: 'Task deleted' });
   } catch (error) { next(error); }
@@ -273,19 +282,4 @@ const getOverdueTasks = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-const getProjectTasks = async (req, res, next) => {
-  try {
-    const { page, limit, status } = req.query;
-    const { skip, take, page: p, limit: l } = paginate(page, limit);
-    const where = { projectId: req.params.id, deletedAt: null };
-    if (status) where.status = status;
-    if (req.user.role === 'TASKER') where.assignedToId = req.user.id;
-    const [tasks, total] = await Promise.all([
-      prisma.task.findMany({ where, skip, take, include: { assignedTo: { select: { id: true, name: true, avatar: true } }, _count: { select: { comments: true } } }, orderBy: { createdAt: 'desc' } }),
-      prisma.task.count({ where }),
-    ]);
-    res.json(paginatedResponse(tasks, total, p, l));
-  } catch (error) { next(error); }
-};
-
-module.exports = { getTasks, createTask, getTask, updateTask, deleteTask, getOverdueTasks, getProjectTasks, submitForReview, reviewTask };
+module.exports = { getTasks, createTask, getTask, updateTask, deleteTask, getOverdueTasks, submitForReview, reviewTask };
