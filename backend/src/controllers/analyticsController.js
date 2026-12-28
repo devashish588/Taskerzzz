@@ -1,4 +1,5 @@
 const prisma = require('../utils/prisma');
+const { canViewUser, clampDays } = require('../utils/access');
 
 // Helper: get tasker IDs for scope filtering
 const getTaskerIdsForUser = async (user) => {
@@ -52,7 +53,7 @@ const getOverview = async (req, res, next) => {
 const getTasksOverTime = async (req, res, next) => {
   try {
     const taskerIds = await getTaskerIdsForUser(req.user);
-    const days = parseInt(req.query.days) || 30;
+    const days = clampDays(req.query.days);
     const startDate = new Date(); startDate.setDate(startDate.getDate() - days);
 
     const where = { completedAt: { gte: startDate }, deletedAt: null, status: 'COMPLETED' };
@@ -140,7 +141,8 @@ const getTaskerPerformance = async (req, res, next) => {
 
 const getTaskerTimeline = async (req, res, next) => {
   try {
-    const days = parseInt(req.query.days) || 30;
+    if (!(await canViewUser(req.user, req.params.id))) return res.status(403).json({ error: 'Access denied' });
+    const days = clampDays(req.query.days);
     const startDate = new Date(); startDate.setDate(startDate.getDate() - days);
     const tasks = await prisma.task.findMany({
       where: { assignedToId: req.params.id, completedAt: { gte: startDate }, deletedAt: null, status: 'COMPLETED' },

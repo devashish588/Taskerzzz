@@ -1,9 +1,9 @@
-const { prisma } = require('../utils/prisma');
+const prisma = require('../utils/prisma');
 
 // ── Get all messages for current user ──────────────────────────────
 exports.getAllMessages = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const messages = await prisma.message.findMany({
       where: {
         OR: [{ fromId: userId }, { toId: userId }]
@@ -23,7 +23,7 @@ exports.getAllMessages = async (req, res, next) => {
 // ── Get conversation with a specific user ──────────────────────────
 exports.getConversation = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { otherUserId } = req.params;
 
     const messages = await prisma.message.findMany({
@@ -59,7 +59,7 @@ exports.getConversation = async (req, res, next) => {
 // ── Get list of recent conversations ───────────────────────────────
 exports.getConversationsList = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     // Get all unique users in conversations
     const messages = await prisma.message.findMany({
@@ -113,15 +113,19 @@ exports.getConversationsList = async (req, res, next) => {
 // ── Send a message ────────────────────────────────────────────────
 exports.sendMessage = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { toId, content } = req.body;
 
     if (!toId || !content?.trim()) {
       return res.status(400).json({ message: 'Recipient and message content required' });
     }
 
-    // Verify recipient exists
-    const recipient = await prisma.user.findUnique({ where: { id: toId } });
+    if (toId === userId) {
+      return res.status(400).json({ message: 'You cannot message yourself' });
+    }
+
+    // Verify recipient exists and is active
+    const recipient = await prisma.user.findFirst({ where: { id: toId, isActive: true, deletedAt: null } });
     if (!recipient) {
       return res.status(404).json({ message: 'Recipient not found' });
     }
@@ -158,7 +162,7 @@ exports.sendMessage = async (req, res, next) => {
 // ── Get unread message count ──────────────────────────────────────
 exports.getUnreadCount = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     const unreadCount = await prisma.message.count({
       where: {
@@ -178,6 +182,9 @@ exports.markAsRead = async (req, res, next) => {
   try {
     const { messageId } = req.params;
 
+    const owned = await prisma.message.findFirst({ where: { id: messageId, toId: req.user.id }, select: { id: true } });
+    if (!owned) return res.status(404).json({ message: 'Message not found' });
+
     const message = await prisma.message.update({
       where: { id: messageId },
       data: { isRead: true },
@@ -196,7 +203,7 @@ exports.markAsRead = async (req, res, next) => {
 // ── Get unread notifications ──────────────────────────────────────
 exports.getNotifications = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
 
     const notifications = await prisma.notification.findMany({
       where: { userId },
@@ -218,10 +225,11 @@ exports.markNotificationRead = async (req, res, next) => {
   try {
     const { notificationId } = req.params;
 
-    await prisma.notification.update({
-      where: { id: notificationId },
+    const { count } = await prisma.notification.updateMany({
+      where: { id: notificationId, userId: req.user.id },
       data: { isRead: true }
     });
+    if (count === 0) return res.status(404).json({ message: 'Notification not found' });
 
     res.status(200).json({ message: 'Notification marked as read' });
   } catch (err) {
@@ -232,7 +240,7 @@ exports.markNotificationRead = async (req, res, next) => {
 // ── Delete a message ──────────────────────────────────────────────
 exports.deleteMessage = async (req, res, next) => {
   try {
-    const { userId } = req.user;
+    const userId = req.user.id;
     const { messageId } = req.params;
 
     const message = await prisma.message.findUnique({ where: { id: messageId } });
