@@ -21,7 +21,7 @@ const Header = ({ title, onMenuToggle }) => {
   const loadUnreadCount = async () => {
     try {
       const res = await messagesApi.getUnreadCount();
-      setUnreadCount(res.data.unreadCount);
+      setUnreadCount(res.data.data.unreadCount);
     } catch (err) {
       console.error(err);
     }

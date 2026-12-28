@@ -156,6 +156,24 @@ describe('messages and notifications', () => {
     assert.ok(inbox.body.data.some((m) => m.content === 'hi boss'));
   });
 
+  it('lists who you can message: a tasker sees their admin', async () => {
+    const res = await as.taskerA.get('/api/messages/contacts');
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.map((u) => u.id), [f.adminA.id]);
+  });
+
+  it("blocks messaging people outside your team", async () => {
+    denied(await as.taskerA.post('/api/messages/send').send({ toId: f.taskerB.id, content: 'hey' }));
+    denied(await as.adminA.post('/api/messages/send').send({ toId: f.taskerB.id, content: 'hey' }));
+  });
+
+  it('lets you reply to someone who messaged you', async () => {
+    const first = await as.superAdmin.post('/api/messages/send').send({ toId: f.taskerA.id, content: 'checking in' });
+    assert.equal(first.status, 201);
+    const reply = await as.taskerA.post('/api/messages/send').send({ toId: f.superAdmin.id, content: 'all good' });
+    assert.equal(reply.status, 201);
+  });
+
   it("blocks marking someone else's message or notification as read", async () => {
     denied(await as.taskerA.patch(`/api/messages/${f.messageB.id}/read`));
     denied(await as.taskerA.patch(`/api/notifications/${f.notificationB.id}/read`));

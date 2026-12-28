@@ -46,7 +46,7 @@ const InvitePage = () => {
             </div>
             <div>
               <label className="block text-sm font-medium text-base-200 mb-1.5">Password</label>
-              <input {...register('password', { required: 'Required', minLength: { value: 6, message: 'Min 6 chars' } })} className="input" placeholder="••••••••" type="password" />
+              <input {...register('password', { required: 'Required', minLength: { value: 8, message: 'Min 8 characters' } })} className="input" placeholder="••••••••" type="password" />
               {errors.password && <p className="text-danger text-xs mt-1">{errors.password.message}</p>}
             </div>
             <button type="submit" disabled={isSubmitting} className="btn-primary w-full py-3 text-center disabled:opacity-50">

@@ -17,7 +17,6 @@ export const tasksApi = {
   update: (id, data) => api.put(`/tasks/${id}`, data),
   delete: (id) => api.delete(`/tasks/${id}`),
   getOverdue: (params) => api.get('/tasks/overdue', { params }),
-  getByProject: (projectId, params) => api.get(`/projects/${projectId}/tasks`, { params }),
   submitForReview: (id) => api.put(`/tasks/${id}/submit`),
   review: (id, data) => api.put(`/tasks/${id}/review`, data),
 };
@@ -51,8 +50,6 @@ export const analyticsApi = {
 
 export const authApi = {
   acceptInvite: (data) => api.post('/auth/accept-invite', data),
-  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (data) => api.post('/auth/reset-password', data),
 };
 
 // ─── Super Admin APIs ─────────────────────────────────────────
@@ -77,6 +74,7 @@ export const adminApi = {
 // ─── Messaging APIs ───────────────────────────────────────────
 export const messagesApi = {
   getAllMessages: () => api.get('/messages'),
+  getContacts: () => api.get('/messages/contacts'),
   getConversation: (otherUserId) => api.get(`/messages/conversation/${otherUserId}`),
   getConversationsList: () => api.get('/messages/list'),
   sendMessage: (toId, content) => api.post('/messages/send', { toId, content }),

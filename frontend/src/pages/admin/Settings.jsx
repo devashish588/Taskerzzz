@@ -17,7 +17,7 @@ const Settings = () => {
       setUser(res.data.user);
       setPassword('');
       toast.success('Profile updated');
-    } catch { toast.error('Failed'); }
+    } catch (err) { toast.error(err.response?.data?.error || 'Could not update your profile'); }
   };
 
   return (

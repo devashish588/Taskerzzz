@@ -1,5 +1,36 @@
 const prisma = require('../utils/prisma');
 
+const CONTACT_SELECT = { id: true, name: true, email: true, avatar: true, role: true };
+
+// Who a user can start a conversation with:
+//   Super Admin - everyone; Admin - Super Admins and their own taskers; Tasker - their admin.
+function contactsWhere(user) {
+  const active = { isActive: true, deletedAt: null, id: { not: user.id } };
+  if (user.role === 'SUPER_ADMIN') return active;
+  if (user.role === 'ADMIN') return { ...active, OR: [{ role: 'SUPER_ADMIN' }, { managerId: user.id }] };
+  return { ...active, id: user.managerId || '__none__' };
+}
+
+// You can message your contacts, and reply to anyone who has messaged you.
+async function canMessage(user, toId) {
+  const contact = await prisma.user.findFirst({ where: { AND: [contactsWhere(user), { id: toId }] }, select: { id: true } });
+  if (contact) return true;
+  const recipient = await prisma.user.findFirst({ where: { id: toId, isActive: true, deletedAt: null }, select: { id: true } });
+  if (!recipient) return false;
+  const theyWrote = await prisma.message.findFirst({ where: { fromId: toId, toId: user.id }, select: { id: true } });
+  return Boolean(theyWrote);
+}
+
+// ── People you can start a conversation with ──────────────────────
+exports.getContacts = async (req, res, next) => {
+  try {
+    const contacts = await prisma.user.findMany({ where: contactsWhere(req.user), select: CONTACT_SELECT, orderBy: { name: 'asc' } });
+    res.status(200).json({ data: contacts });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // ── Get all messages for current user ──────────────────────────────
 exports.getAllMessages = async (req, res, next) => {
   try {
@@ -124,10 +155,8 @@ exports.sendMessage = async (req, res, next) => {
       return res.status(400).json({ message: 'You cannot message yourself' });
     }
 
-    // Verify recipient exists and is active
-    const recipient = await prisma.user.findFirst({ where: { id: toId, isActive: true, deletedAt: null } });
-    if (!recipient) {
-      return res.status(404).json({ message: 'Recipient not found' });
+    if (!(await canMessage(req.user, toId))) {
+      return res.status(403).json({ message: 'You can only message people in your team' });
     }
 
     // Create message

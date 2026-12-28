@@ -15,6 +15,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
+const { rateLimit } = require('express-rate-limit');
 const path = require('path');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -27,12 +28,16 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const messagesRoutes = require('./routes/messagesRoutes');
+const cronRoutes = require('./routes/cronRoutes');
 
 const app = express();
 
+// Behind Vercel's proxy: use the client IP from X-Forwarded-For.
+app.set('trust proxy', 1);
+
 // ── Middleware ─────────────────────────────────────────────────
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev'));
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true,
@@ -48,6 +53,14 @@ app.get('/api/health', (req, res) => {
 });
 
 // ── API Routes ────────────────────────────────────────────────
+// Slow down password guessing: 20 sign-in attempts per IP every 15 minutes.
+app.use('/api/auth/login', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many sign-in attempts. Try again in a few minutes.' },
+}));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/projects', projectRoutes);
@@ -57,14 +70,17 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', messagesRoutes);
+app.use('/api/cron', cronRoutes);
 
-// ── Serve frontend static files ──────────────────────────────
+// Unknown API paths get a JSON 404 rather than the SPA page.
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// ── Serve frontend static files (single-process `npm start`; on Vercel the frontend service does this) ──
 const frontendDist = path.join(__dirname, '../../frontend/dist');
 app.use(express.static(frontendDist));
 
 // SPA catch-all — serve index.html for any non-API route
-app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api')) return next();
+app.get('*', (req, res) => {
   res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
